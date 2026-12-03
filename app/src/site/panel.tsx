@@ -8,17 +8,37 @@ import {
   type AdminOrder,
   type AdminRequest,
   type OrderStatus,
+  type PaymentState,
 } from "@/lib/api/orders.functions";
 import { formatTL } from "./catalog";
 import { KurumsalTalepler } from "./panel-kurumsal";
+import { PanelAyarlar } from "./panel-ayarlar";
 
 const STATUS: { id: OrderStatus; label: string }[] = [
   { id: "yeni", label: "Yeni" },
-  { id: "arandi", label: "Arandı" },
+  { id: "arandi", label: "Hazırlanıyor" },
   { id: "kargoda", label: "Kargoda" },
   { id: "teslim", label: "Teslim edildi" },
   { id: "iptal", label: "İptal" },
 ];
+
+/** Ödeme sistemi tarafından konan durumlar: elle seçilmez, ayrı sekmelerde görünür. */
+const PAYMENT_TABS: { id: OrderStatus; label: string }[] = [
+  { id: "odeme_bekliyor", label: "Ödeme bekleyen" },
+  { id: "odeme_basarisiz", label: "Ödeme başarısız" },
+];
+
+const PAYMENT_LABEL: Record<PaymentState, string> = {
+  yok: "—",
+  bekliyor: "Bekliyor",
+  odendi: "Ödendi",
+  basarisiz: "Başarısız",
+  tutar_hatasi: "Tutar hatası",
+};
+
+function isPaymentStatus(status: OrderStatus): boolean {
+  return status === "odeme_bekliyor" || status === "odeme_basarisiz";
+}
 
 const SESSION_KEY = "eshki-panel-key";
 type View = "giris" | "yukleniyor" | "ok" | "unset" | "denied" | "nodb";
@@ -36,7 +56,7 @@ export function AdminPanel() {
   const [filter, setFilter] = useState<OrderStatus | "hepsi">("hepsi");
   const [openCode, setOpenCode] = useState<string | null>(null);
   const [setupError, setSetupError] = useState<string | null>(null);
-  const [section, setSection] = useState<"siparis" | "kurumsal">("siparis");
+  const [section, setSection] = useState<"siparis" | "kurumsal" | "ayarlar">("siparis");
   const [requests, setRequests] = useState<AdminRequest[]>([]);
 
   const load = useCallback(async (k: string) => {
@@ -84,12 +104,16 @@ export function AdminPanel() {
   }, [load]);
 
   const counts = useMemo(() => {
-    const map: Record<string, number> = { hepsi: orders.length };
-    for (const o of orders) map[o.status] = (map[o.status] ?? 0) + 1;
+    const map: Record<string, number> = { hepsi: 0 };
+    for (const o of orders) {
+      map[o.status] = (map[o.status] ?? 0) + 1;
+      if (!isPaymentStatus(o.status)) map.hepsi += 1;
+    }
     return map;
   }, [orders]);
 
-  const visible = filter === "hepsi" ? orders : orders.filter((o) => o.status === filter);
+  // "Hepsi" yalnızca ödemesi tamamlanmış (ve eski) siparişleri gösterir.
+  const visible = filter === "hepsi" ? orders.filter((o) => !isPaymentStatus(o.status)) : orders.filter((o) => o.status === filter);
 
   async function change(code: string, status: OrderStatus) {
     setOrders((prev) => prev.map((o) => (o.code === code ? { ...o, status } : o)));
@@ -216,6 +240,9 @@ export function AdminPanel() {
             <button aria-pressed={section === "kurumsal"} onClick={() => setSection("kurumsal")} type="button">
               Kurumsal talepler<small>{requests.filter((r) => r.status === "yeni").length || ""}</small>
             </button>
+            <button aria-pressed={section === "ayarlar"} onClick={() => setSection("ayarlar")} type="button">
+              Ödeme ayarları
+            </button>
           </div>
         </div>
         <div className="es-panel__actions">
@@ -227,7 +254,11 @@ export function AdminPanel() {
           </button>
         </div>
       </header>
-      {section === "kurumsal" ? (
+      {section === "ayarlar" ? (
+        <div className="es-wrap">
+          <PanelAyarlar panelKey={key} />
+        </div>
+      ) : section === "kurumsal" ? (
         <div className="es-wrap">
           <KurumsalTalepler
             onChange={(code, status) => setRequests((prev) => prev.map((r) => (r.code === code ? { ...r, status } : r)))}
@@ -239,7 +270,7 @@ export function AdminPanel() {
       ) : (
       <div className="es-wrap">
         <div aria-label="Duruma göre filtrele" className="es-tabs es-panel__filters" role="radiogroup">
-          {[{ id: "hepsi" as const, label: "Hepsi" }, ...STATUS].map((s) => (
+          {[{ id: "hepsi" as const, label: "Hepsi" }, ...STATUS, ...PAYMENT_TABS].map((s) => (
             <button
               aria-checked={filter === s.id}
               className="es-tab"
@@ -265,6 +296,7 @@ export function AdminPanel() {
                   <th scope="col">Müşteri</th>
                   <th scope="col">Şehir</th>
                   <th scope="col">Tutar</th>
+                  <th scope="col">Ödeme</th>
                   <th scope="col">Durum</th>
                 </tr>
               </thead>
@@ -288,28 +320,40 @@ export function AdminPanel() {
                         {o.gift ? <span className="es-panel__gift">Hediye</span> : null}
                       </td>
                       <td>{o.city}</td>
-                      <td className="es-num">{formatTL(o.subtotal)}</td>
+                      <td className="es-num">{formatTL(o.total)}</td>
+                      <td>
+                        <span className="es-panel__pay" data-pay={o.payment}>
+                          {PAYMENT_LABEL[o.payment] ?? o.payment}
+                          {o.testPayment ? " (test)" : ""}
+                        </span>
+                      </td>
                       <td>
                         <label className="es-sr" htmlFor={`st-${o.code}`}>
                           {o.code} durumu
                         </label>
-                        <select
-                          className="es-panel__select"
-                          id={`st-${o.code}`}
-                          onChange={(e) => void change(o.code, e.target.value as OrderStatus)}
-                          value={o.status}
-                        >
-                          {STATUS.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.label}
-                            </option>
-                          ))}
-                        </select>
+                        {isPaymentStatus(o.status) ? (
+                          <span className="es-panel__muted" id={`st-${o.code}`}>
+                            {PAYMENT_TABS.find((t) => t.id === o.status)?.label}
+                          </span>
+                        ) : (
+                          <select
+                            className="es-panel__select"
+                            id={`st-${o.code}`}
+                            onChange={(e) => void change(o.code, e.target.value as OrderStatus)}
+                            value={o.status}
+                          >
+                            {STATUS.map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.label}
+                              </option>
+                            ))}
+                          </select>
+                        )}
                       </td>
                     </tr>
                     {openCode === o.code ? (
                       <tr className="es-panel__detail">
-                        <td colSpan={6}>
+                        <td colSpan={7}>
                           <dl className="es-meta">
                             <dt>Telefon</dt>
                             <dd>
@@ -333,6 +377,25 @@ export function AdminPanel() {
                                 </span>
                               ))}
                             </dd>
+                            {o.shipping > 0 ? (
+                              <>
+                                <dt>Kargo</dt>
+                                <dd>{formatTL(o.shipping)}</dd>
+                              </>
+                            ) : null}
+                            {o.payment !== "yok" ? (
+                              <>
+                                <dt>Ödeme</dt>
+                                <dd>
+                                  {PAYMENT_LABEL[o.payment]}
+                                  {o.paid !== null ? ` · karttan çekilen ${formatTL(o.paid)}` : ""}
+                                  {o.installment && o.installment > 1 ? ` · ${o.installment} taksit` : ""}
+                                  {o.testPayment ? " · test ödemesi" : ""}
+                                  {o.paidAt ? ` · ${formatDate(o.paidAt)}` : ""}
+                                  {o.failedReason ? ` · ${o.failedReason}` : ""}
+                                </dd>
+                              </>
+                            ) : null}
                             {o.note ? (
                               <>
                                 <dt>Not</dt>

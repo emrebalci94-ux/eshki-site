@@ -94,10 +94,16 @@ export function Kurumsal() {
       return;
     }
     form.delete("files");
-    for (const f of files) form.append("files", f, f.name);
+    // PHP reads repeated fields only with [] names.
+    for (const name of ["products", "customizations"]) {
+      const values = form.getAll(name);
+      form.delete(name);
+      for (const v of values) form.append(`${name}[]`, v);
+    }
+    for (const f of files) form.append("files[]", f, f.name);
     setSending(true);
     try {
-      const res = await fetch("/kurumsal/talep", { method: "POST", body: form });
+      const res = await fetch("/api/kurumsal.php", { method: "POST", body: form });
       const body = (await res.json().catch(() => ({}))) as { ok?: boolean; code?: string; error?: string };
       if (!res.ok || !body.ok || !body.code) {
         setServerError(

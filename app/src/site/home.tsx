@@ -600,12 +600,12 @@ const KURALLAR = [
   {
     icon: "kargo",
     t: "Kargo",
-    d: "Ürünlerimiz özel kutularında gönderilir. Hafta içi 15:00'e kadar verilen siparişler aynı gün kargoya verilir; 15:00'ten sonrakiler bir sonraki gün, hafta sonu siparişleri pazartesi yola çıkar. Kargo ücreti alıcıya aittir.",
+    d: "Ürünlerimiz özel kutularında gönderilir. Hafta içi 15:00'e kadar verilen siparişler aynı gün kargoya verilir; 15:00'ten sonrakiler bir sonraki gün, hafta sonu siparişleri pazartesi yola çıkar. Kargo ücreti varsa ödeme adımında toplam tutarda gösterilir.",
   },
   {
     icon: "muhur",
-    t: "Onay",
-    d: "Siparişinizin ardından satış ekibimiz tutar ve adres teyidi için sizi arar. Ödeme ve teslimat bu görüşmede netleşir.",
+    t: "Güvenli ödeme",
+    d: "Ödemenizi PayTR güvencesiyle kredi veya banka kartınızla yaparsınız; kart bilgileriniz bize ulaşmaz. Siparişiniz ödeme onayıyla birlikte hazırlanmaya başlar.",
   },
   {
     icon: "hediye",
@@ -693,6 +693,10 @@ function SiteFooter() {
             </a>
           ))}
           <a href="#siparis">Sipariş ve teslimat</a>
+          <a href="/on-bilgilendirme/">Ön bilgilendirme formu</a>
+          <a href="/mesafeli-satis-sozlesmesi/">Mesafeli satış sözleşmesi</a>
+          <a href="/iade-ve-cayma/">İade ve cayma</a>
+          <a href="/kvkk/">KVKK aydınlatma metni</a>
         </nav>
         <nav aria-label="Sosyal medya" className="es-footer__nav">
           <a href={CONTACT.instagram} rel="noopener" target="_blank">

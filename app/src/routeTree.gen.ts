@@ -9,26 +9,37 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
-import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as PanelRouteImport } from './routes/panel'
+import { Route as OnBilgilendirmeRouteImport } from './routes/on-bilgilendirme'
+import { Route as MesafeliSatisSozlesmesiRouteImport } from './routes/mesafeli-satis-sozlesmesi'
+import { Route as KvkkRouteImport } from './routes/kvkk'
+import { Route as IadeVeCaymaRouteImport } from './routes/iade-ve-cayma'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as KurumsalTalepRouteImport } from './routes/kurumsal.talep'
 
-const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
-  id: '/sitemap.xml',
-  path: '/sitemap.xml',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
-  id: '/robots.txt',
-  path: '/robots.txt',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const PanelRoute = PanelRouteImport.update({
   id: '/panel',
   path: '/panel',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnBilgilendirmeRoute = OnBilgilendirmeRouteImport.update({
+  id: '/on-bilgilendirme',
+  path: '/on-bilgilendirme',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MesafeliSatisSozlesmesiRoute = MesafeliSatisSozlesmesiRouteImport.update({
+  id: '/mesafeli-satis-sozlesmesi',
+  path: '/mesafeli-satis-sozlesmesi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KvkkRoute = KvkkRouteImport.update({
+  id: '/kvkk',
+  path: '/kvkk',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IadeVeCaymaRoute = IadeVeCaymaRouteImport.update({
+  id: '/iade-ve-cayma',
+  path: '/iade-ve-cayma',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppRoute = AppRouteImport.update({
@@ -41,84 +52,110 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const KurumsalTalepRoute = KurumsalTalepRouteImport.update({
-  id: '/kurumsal/talep',
-  path: '/kurumsal/talep',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app': typeof AppRoute
+  '/iade-ve-cayma': typeof IadeVeCaymaRoute
+  '/kvkk': typeof KvkkRoute
+  '/mesafeli-satis-sozlesmesi': typeof MesafeliSatisSozlesmesiRoute
+  '/on-bilgilendirme': typeof OnBilgilendirmeRoute
   '/panel': typeof PanelRoute
-  '/robots.txt': typeof RobotsDottxtRoute
-  '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/kurumsal/talep': typeof KurumsalTalepRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/app': typeof AppRoute
+  '/iade-ve-cayma': typeof IadeVeCaymaRoute
+  '/kvkk': typeof KvkkRoute
+  '/mesafeli-satis-sozlesmesi': typeof MesafeliSatisSozlesmesiRoute
+  '/on-bilgilendirme': typeof OnBilgilendirmeRoute
   '/panel': typeof PanelRoute
-  '/robots.txt': typeof RobotsDottxtRoute
-  '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/kurumsal/talep': typeof KurumsalTalepRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/app': typeof AppRoute
+  '/iade-ve-cayma': typeof IadeVeCaymaRoute
+  '/kvkk': typeof KvkkRoute
+  '/mesafeli-satis-sozlesmesi': typeof MesafeliSatisSozlesmesiRoute
+  '/on-bilgilendirme': typeof OnBilgilendirmeRoute
   '/panel': typeof PanelRoute
-  '/robots.txt': typeof RobotsDottxtRoute
-  '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/kurumsal/talep': typeof KurumsalTalepRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/app' | '/panel' | '/robots.txt' | '/sitemap.xml' | '/kurumsal/talep'
+    | '/'
+    | '/app'
+    | '/iade-ve-cayma'
+    | '/kvkk'
+    | '/mesafeli-satis-sozlesmesi'
+    | '/on-bilgilendirme'
+    | '/panel'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/app' | '/panel' | '/robots.txt' | '/sitemap.xml' | '/kurumsal/talep'
+    | '/'
+    | '/app'
+    | '/iade-ve-cayma'
+    | '/kvkk'
+    | '/mesafeli-satis-sozlesmesi'
+    | '/on-bilgilendirme'
+    | '/panel'
   id:
     | '__root__'
     | '/'
     | '/app'
+    | '/iade-ve-cayma'
+    | '/kvkk'
+    | '/mesafeli-satis-sozlesmesi'
+    | '/on-bilgilendirme'
     | '/panel'
-    | '/robots.txt'
-    | '/sitemap.xml'
-    | '/kurumsal/talep'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRoute
+  IadeVeCaymaRoute: typeof IadeVeCaymaRoute
+  KvkkRoute: typeof KvkkRoute
+  MesafeliSatisSozlesmesiRoute: typeof MesafeliSatisSozlesmesiRoute
+  OnBilgilendirmeRoute: typeof OnBilgilendirmeRoute
   PanelRoute: typeof PanelRoute
-  RobotsDottxtRoute: typeof RobotsDottxtRoute
-  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
-  KurumsalTalepRoute: typeof KurumsalTalepRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/sitemap.xml': {
-      id: '/sitemap.xml'
-      path: '/sitemap.xml'
-      fullPath: '/sitemap.xml'
-      preLoaderRoute: typeof SitemapDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/robots.txt': {
-      id: '/robots.txt'
-      path: '/robots.txt'
-      fullPath: '/robots.txt'
-      preLoaderRoute: typeof RobotsDottxtRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/panel': {
       id: '/panel'
       path: '/panel'
       fullPath: '/panel'
       preLoaderRoute: typeof PanelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/on-bilgilendirme': {
+      id: '/on-bilgilendirme'
+      path: '/on-bilgilendirme'
+      fullPath: '/on-bilgilendirme'
+      preLoaderRoute: typeof OnBilgilendirmeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mesafeli-satis-sozlesmesi': {
+      id: '/mesafeli-satis-sozlesmesi'
+      path: '/mesafeli-satis-sozlesmesi'
+      fullPath: '/mesafeli-satis-sozlesmesi'
+      preLoaderRoute: typeof MesafeliSatisSozlesmesiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/kvkk': {
+      id: '/kvkk'
+      path: '/kvkk'
+      fullPath: '/kvkk'
+      preLoaderRoute: typeof KvkkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/iade-ve-cayma': {
+      id: '/iade-ve-cayma'
+      path: '/iade-ve-cayma'
+      fullPath: '/iade-ve-cayma'
+      preLoaderRoute: typeof IadeVeCaymaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app': {
@@ -135,23 +172,17 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/kurumsal/talep': {
-      id: '/kurumsal/talep'
-      path: '/kurumsal/talep'
-      fullPath: '/kurumsal/talep'
-      preLoaderRoute: typeof KurumsalTalepRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRoute,
+  IadeVeCaymaRoute: IadeVeCaymaRoute,
+  KvkkRoute: KvkkRoute,
+  MesafeliSatisSozlesmesiRoute: MesafeliSatisSozlesmesiRoute,
+  OnBilgilendirmeRoute: OnBilgilendirmeRoute,
   PanelRoute: PanelRoute,
-  RobotsDottxtRoute: RobotsDottxtRoute,
-  SitemapDotxmlRoute: SitemapDotxmlRoute,
-  KurumsalTalepRoute: KurumsalTalepRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

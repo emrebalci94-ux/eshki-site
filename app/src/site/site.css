@@ -2314,3 +2314,126 @@ html {
 .es-home .es-film {
   overflow-x: clip;
 }
+
+/* Checkout: totals, legal consent, PayTR frame */
+.es-cart__sum--sub {
+  font-size: 0.92rem;
+  color: var(--es-muted);
+}
+
+.es-check--legal {
+  align-items: flex-start;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.es-check--legal input {
+  flex: none;
+  margin-top: 2px;
+}
+
+.es-check--legal a {
+  color: var(--es-altin);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.es-cart__pay {
+  gap: 12px;
+}
+
+.es-cart__test {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--es-altin);
+  color: var(--es-altin);
+  font-size: 0.86rem;
+}
+
+.es-paytr {
+  display: block;
+  width: 100%;
+  min-height: 560px;
+  border: 0;
+  border-radius: 4px;
+  background: #fff;
+}
+
+/* Legal pages */
+.es-legal {
+  min-height: 100dvh;
+  background: var(--es-kuyu);
+  color: var(--es-ink);
+}
+
+.es-legal__inner {
+  display: grid;
+  gap: 18px;
+  max-width: 760px;
+  margin-inline: auto;
+  padding: 64px max(24px, env(safe-area-inset-right, 0px)) 96px max(24px, env(safe-area-inset-left, 0px));
+  box-sizing: border-box;
+}
+
+.es-legal__home {
+  text-decoration: none;
+  color: inherit;
+}
+
+.es-legal__updated {
+  margin: 0;
+  color: var(--es-muted);
+  font-size: 0.86rem;
+}
+
+.es-legal__intro,
+.es-legal__section p {
+  margin: 0;
+  color: var(--es-muted);
+  line-height: 1.7;
+}
+
+.es-legal__section {
+  display: grid;
+  gap: 10px;
+  padding-top: 18px;
+  border-top: 1px solid color-mix(in srgb, var(--es-altin) 30%, transparent);
+}
+
+.es-legal__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding-top: 24px;
+}
+
+.es-legal__nav a {
+  color: var(--es-altin);
+}
+
+/* Panel: payment badges and settings */
+.es-panel__pay {
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+
+.es-panel__pay[data-pay="odendi"] {
+  color: #8fd18f;
+}
+
+.es-panel__pay[data-pay="basarisiz"],
+.es-panel__pay[data-pay="tutar_hatasi"] {
+  color: var(--es-altin);
+}
+
+.es-panel__muted {
+  color: var(--es-muted);
+  font-size: 0.86rem;
+}
+
+.es-ayarlar {
+  display: grid;
+  gap: 16px;
+  max-width: 560px;
+  padding-block: 24px 64px;
+}

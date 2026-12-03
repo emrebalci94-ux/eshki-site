@@ -32,45 +32,6 @@ export default defineConfig(({ command, mode }) => {
       tsconfigPaths: true,
       alias: [{ find: /^@higgsfield-ai\/icons(\/.*)?$/, replacement: QUANTA_ICONS_SHIM }],
     },
-    // The server bundle runs as a Cloudflare Worker — there is no node_modules
-    // at runtime. Vite's default SSR build leaves npm deps as bare external
-    // imports (h3, react, @tanstack/*, seroval, …), which resolve on a Node
-    // server but throw "No such module" in a Worker. Bundle them all in.
-    // (node: builtins stay external — nodejs_compat provides them.)
-    // BUILD ONLY: `vite dev` SSR runs in Node where externalized deps are
-    // correct — noExternal there makes the dev module runner evaluate CJS
-    // deps (react) as ESM and crash with "module is not defined".
-    ssr: {
-      // BUILD ONLY: the SSR bundle runs on workerd (Cloudflare Workers), not
-      // Node. Target a worker runtime and resolve bundled deps through the
-      // edge export conditions (workerd/worker/browser) so packages that ship
-      // both variants bundle their edge build (react-dom's web-streams server,
-      // etc.) instead of the Node variant leaning on nodejs_compat shims.
-      // `vite dev` SSR runs in Node, where default node resolution is correct.
-      ...(command === "build"
-        ? {
-            target: "webworker" as const,
-            resolve: {
-              conditions: [
-                "workerd",
-                "worker",
-                "browser",
-                ...defaultServerConditions.filter((c) => c !== "node"),
-              ],
-            },
-          }
-        : {}),
-      noExternal: command === "build" ? true : undefined,
-      // `cloudflare:workers` is a workerd runtime built-in that exposes the Worker
-      // env / bindings (D1 `DB`, R2 `STORAGE`). Like node: builtins it must NOT be
-      // bundled; the runtime provides it. (`ssr.external` is typed string[].)
-      external: ["cloudflare:workers"],
-    },
-    build: {
-      // Keep `cloudflare:*` external in the SSR rollup pass too — `noExternal`
-      // above would otherwise try to resolve+bundle it and fail.
-      rollupOptions: { external: [/^cloudflare:/] },
-    },
     plugins: [
       // Local SVG assets (e.g. the branded generate-button sparkle) import as
       // React components via `?react`. `icon: true` sizes them 1em; fill is
@@ -97,8 +58,18 @@ export default defineConfig(({ command, mode }) => {
       // SSR-safe: never touch browser-only globals (window, document,
       // localStorage, navigator) during render or at module top level — only
       // inside effects/handlers, or guarded with `typeof window !== "undefined"`.
+      // Static output for the Plesk (Apache + PHP) host: every page is
+      // prerendered to HTML at build time; the API lives in public_html/api/*.php.
       tanstackStart({
         server: { entry: "server" },
+        prerender: {
+          enabled: true,
+          crawlLinks: false,
+          autoSubfolderIndex: true,
+          autoStaticPathsDiscovery: false,
+          failOnError: true,
+        },
+        pages: ["/", "/panel", "/on-bilgilendirme", "/mesafeli-satis-sozlesmesi", "/iade-ve-cayma", "/kvkk"].map((path) => ({ path })),
       }),
       higgsfieldDesignInspectorVitePlugin(designInspectorEnabled),
       react({

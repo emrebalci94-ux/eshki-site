@@ -1,0 +1,227 @@
+{
+  "updated": "3 Aralık 2026",
+  "seller": {
+    "unvan": "ÇBS Balcı Gıda ve Tarım Ürünleri Sanayi Ticaret Limited Şirketi",
+    "marka": "Eshki",
+    "adres": "Karacasu Mevki, Karaçay Yanı, PK 65, Kahramanmaraş",
+    "telefon": "0 344 606 06 46",
+    "eposta": "info@eshki.com.tr",
+    "web": "https://eshki.com.tr",
+    "vergi": "DOLDURULACAK Vergi Dairesi / DOLDURULACAK",
+    "mersis": "DOLDURULACAK"
+  },
+  "docs": {
+    "on-bilgilendirme": {
+      "title": "Ön Bilgilendirme Formu",
+      "intro": "Bu form, 6502 sayılı Tüketicinin Korunması Hakkında Kanun ve Mesafeli Sözleşmeler Yönetmeliği uyarınca, siparişinizi onaylamadan önce sizi bilgilendirmek amacıyla hazırlanmıştır. Ödeme adımındaki onay kutusunu işaretlemeniz, bu formu okuduğunuzu ve bilgilendirildiğinizi gösterir.",
+      "sections": [
+        {
+          "h": "1. Satıcı bilgileri",
+          "p": [
+            "Ünvan: {unvan}",
+            "Adres: {adres}",
+            "Telefon: {telefon}",
+            "E-posta: {eposta}",
+            "Vergi dairesi ve numarası: {vergi}",
+            "MERSİS numarası: {mersis}"
+          ]
+        },
+        {
+          "h": "2. Ürünün temel nitelikleri",
+          "p": [
+            "Sözleşme konusu ürün, {marka} markalı nar ekşisidir. Ürünün adı, şişe tipi, gramajı, adedi ve birim fiyatı ödeme adımındaki sipariş özetinde ve sipariş onayı e-postasında yer alır.",
+            "Ürün yüzde yüz nardan yapılır; katkı maddesi, koruyucu ve ilave şeker içermez. +4 °C'de, güneş görmeyen bir yerde saklanmalıdır. Raf ömrü ve son tüketim tarihi şişe etiketinde yazılıdır."
+          ]
+        },
+        {
+          "h": "3. Fiyat ve ödeme",
+          "p": [
+            "Sitedeki fiyatlar Türk lirası cinsindendir ve KDV dahildir. Kargo ücreti uygulanıyorsa sipariş özetinde ayrı bir satır olarak gösterilir ve ödenecek toplam tutara dahildir. Siparişte gösterilen toplam dışında bir ücret talep edilmez.",
+            "Ödeme, kredi kartı veya banka kartıyla, PayTR Ödeme ve Elektronik Para Kuruluşu A.Ş. güvenli ödeme altyapısı üzerinden alınır. Kart bilgileriniz satıcıya iletilmez ve satıcı tarafından saklanmaz.",
+            "Taksit seçenekleri, kartınıza ve PayTR'nin sunduğu koşullara göre ödeme ekranında gösterilir. Taksitli ödemelerde uygulanabilecek vade farkı ödeme ekranında, onayınızdan önce gösterilir."
+          ]
+        },
+        {
+          "h": "4. Teslimat",
+          "p": [
+            "Ürünler, siparişte belirttiğiniz teslimat adresine kargo ile gönderilir. Ödemesi onaylanan siparişler hafta içi 15:00'e kadar aynı gün, 15:00'ten sonra verilenler bir sonraki iş günü kargoya verilir; hafta sonu verilen siparişler ilk iş günü gönderilir.",
+            "Teslimat, her durumda siparişin kurulmasından itibaren yasal üst sınır olan 30 gün içinde yapılır. Bu süre içinde teslim edilemeyecek olursa sizi bilgilendirir ve dilerseniz sözleşmeyi feshederek ödemenizi iade ederiz."
+          ]
+        },
+        {
+          "h": "5. Cayma hakkı",
+          "p": [
+            "Ürünü teslim aldığınız günden itibaren 14 gün içinde, herhangi bir gerekçe göstermeden ve cezai şart ödemeden sözleşmeden cayabilirsiniz. Birden fazla parça halinde teslim edilen siparişlerde süre, son parçanın teslimiyle başlar.",
+            "Cayma hakkınızı kullanmak için bu süre içinde {eposta} adresine e-posta göndermeniz, {telefon} numarasını aramanız ya da yukarıdaki adrese yazılı bildirimde bulunmanız yeterlidir. Bildiriminizde sipariş numaranızı belirtmeniz işlemi hızlandırır.",
+            "Cayma bildiriminizden sonra ürünü 10 gün içinde, size bildireceğimiz anlaşmalı kargo şirketiyle geri gönderirsiniz; bu durumda iade kargo bedeli satıcıya aittir.",
+            "Cayma bildiriminiz bize ulaştıktan sonra 14 gün içinde, ödediğiniz toplam tutar (varsa teslimat masrafı dahil) ödemede kullandığınız kart ile ve size herhangi bir masraf yüklenmeden iade edilir. Kartınıza yansıma süresi bankanıza bağlıdır."
+          ]
+        },
+        {
+          "h": "6. Cayma hakkının kullanılamayacağı durumlar",
+          "p": [
+            "Mesafeli Sözleşmeler Yönetmeliği'nin 15. maddesi uyarınca, teslimden sonra ambalajı, bandı, mührü veya kapağı açılmış olan ve iadesi sağlık ve hijyen açısından uygun olmayan ürünlerde cayma hakkı kullanılamaz. Nar ekşisi bir gıda ürünü olduğundan, kapağı ya da mühürlü ambalajı açılmış şişeler iade alınmaz.",
+            "Kapağı ve mühürlü ambalajı açılmamış ürünlerde cayma hakkınız 14 gün boyunca geçerlidir."
+          ]
+        },
+        {
+          "h": "7. Ayıplı ürün",
+          "p": [
+            "Ürün hasarlı, eksik ya da ayıplı ulaşırsa, mümkünse kargo görevlisinin yanında tutanak tutturarak ve fotoğraflayarak bize bildirin. 6502 sayılı Kanun'un 11. maddesi uyarınca; sözleşmeden dönme, bedelde indirim, ücretsiz onarım veya ayıpsız misliyle değiştirme haklarından birini seçebilirsiniz. Bu durumda tüm kargo masrafları satıcıya aittir."
+          ]
+        },
+        {
+          "h": "8. Şikâyet ve itiraz",
+          "p": [
+            "Sorularınız ve şikâyetleriniz için {telefon} numarasından ya da {eposta} adresinden bize ulaşabilirsiniz.",
+            "Uyuşmazlık halinde, Ticaret Bakanlığınca her yıl ilan edilen parasal sınırlar içinde yerleşim yerinizdeki veya işlemin yapıldığı yerdeki Tüketici Hakem Heyetine, bu sınırların üzerindeki uyuşmazlıklarda Tüketici Mahkemesine başvurabilirsiniz. Başvurularınızı e-Devlet üzerinden Tüketici Bilgi Sistemi (TÜBİS) aracılığıyla da yapabilirsiniz."
+          ]
+        }
+      ]
+    },
+    "mesafeli-satis-sozlesmesi": {
+      "title": "Mesafeli Satış Sözleşmesi",
+      "intro": "Bu sözleşme, aşağıda bilgileri yer alan Satıcı ile eshki.com.tr üzerinden sipariş veren Alıcı arasında, 6502 sayılı Tüketicinin Korunması Hakkında Kanun ve Mesafeli Sözleşmeler Yönetmeliği hükümleri çerçevesinde elektronik ortamda kurulmuştur.",
+      "sections": [
+        {
+          "h": "Madde 1 · Taraflar",
+          "p": [
+            "SATICI: {unvan}. Adres: {adres}. Telefon: {telefon}. E-posta: {eposta}. Vergi dairesi ve numarası: {vergi}. MERSİS: {mersis}.",
+            "ALICI: Sipariş sırasında adı, soyadı, teslimat adresi, telefon numarası ve e-posta adresini bildiren kişidir. Alıcının bu bilgileri sipariş kaydında ve sipariş onayı e-postasında yer alır."
+          ]
+        },
+        {
+          "h": "Madde 2 · Konu",
+          "p": [
+            "Bu sözleşmenin konusu, Alıcının eshki.com.tr üzerinden sipariş verdiği, nitelikleri ve satış fiyatı sipariş özetinde belirtilen ürünlerin satışı ve teslimidir; tarafların hak ve yükümlülükleri bu sözleşmeyle belirlenir."
+          ]
+        },
+        {
+          "h": "Madde 3 · Ürün, fiyat ve ödeme",
+          "p": [
+            "Ürünlerin adı, gramajı, adedi, KDV dahil birim ve toplam fiyatı, varsa kargo ücreti ve ödenecek toplam tutar, ödeme adımındaki sipariş özetinde gösterilir ve sipariş onayı e-postasıyla Alıcıya iletilir.",
+            "Ödeme, kredi kartı veya banka kartıyla, PayTR Ödeme ve Elektronik Para Kuruluşu A.Ş. altyapısı üzerinden peşin ya da PayTR'nin sunduğu taksit seçenekleriyle yapılır. Taksitli ödemelerde uygulanan vade farkı, Alıcının onayından önce ödeme ekranında gösterilir.",
+            "Sözleşme, Alıcının ödeme adımında Ön Bilgilendirme Formu ile bu sözleşmeyi onaylaması ve ödemenin başarıyla tamamlanmasıyla kurulur."
+          ]
+        },
+        {
+          "h": "Madde 4 · Teslimat",
+          "p": [
+            "Ürünler, Alıcının bildirdiği teslimat adresine kargo ile teslim edilir. Satıcı, ödemesi onaylanan siparişi hafta içi 15:00'e kadar aynı gün, sonrasında bir sonraki iş günü kargoya verir. Teslimat, sözleşmenin kurulmasından itibaren en geç 30 gün içinde yapılır.",
+            "Alıcı, teslim sırasında paketi kontrol etmeli; hasarlı paketi kabul etmeyip kargo görevlisine tutanak tutturmalıdır. Teslimat adresinde Alıcı dışında bir kişiye yapılan teslim, Alıcıya yapılmış sayılır.",
+            "Satıcı, ürünün tedarik edilemeyeceğini anlarsa durumu teslim süresi dolmadan Alıcıya bildirir ve tahsil edilen tutarı bildirimden itibaren en geç 14 gün içinde iade eder."
+          ]
+        },
+        {
+          "h": "Madde 5 · Cayma hakkı",
+          "p": [
+            "Alıcı, ürünü teslim aldığı günden itibaren 14 gün içinde, herhangi bir gerekçe göstermeksizin ve cezai şart ödemeksizin sözleşmeden cayma hakkına sahiptir. Cayma bildirimi {eposta} adresine e-posta, {telefon} numarasına telefon ya da Satıcı adresine yazılı bildirim yoluyla yapılabilir.",
+            "Alıcı, cayma bildiriminden itibaren 10 gün içinde ürünü Satıcının bildireceği anlaşmalı kargo şirketiyle geri gönderir; bu durumda iade kargo bedeli Satıcıya aittir.",
+            "Satıcı, cayma bildiriminin kendisine ulaşmasından itibaren 14 gün içinde, teslimat masrafı dahil tahsil ettiği tüm bedeli, ödemede kullanılan kart ile ve Alıcıya herhangi bir masraf yüklemeden iade eder."
+          ]
+        },
+        {
+          "h": "Madde 6 · Cayma hakkının istisnası",
+          "p": [
+            "Mesafeli Sözleşmeler Yönetmeliği'nin 15. maddesinin (ç) bendi uyarınca, teslimden sonra kapağı, bandı, mührü veya ambalajı açılmış olan ve iadesi sağlık ve hijyen açısından uygun olmayan ürünlerde cayma hakkı kullanılamaz. Bu kapsamda kapağı ya da mühürlü ambalajı açılmış nar ekşisi şişeleri iade alınmaz."
+          ]
+        },
+        {
+          "h": "Madde 7 · Ayıplı ürün",
+          "p": [
+            "Ürünün ayıplı çıkması halinde Alıcı, 6502 sayılı Kanun'un 11. maddesinde sayılan seçimlik haklarını (sözleşmeden dönme, bedelden indirim, ücretsiz onarım, ayıpsız misliyle değiştirme) kullanabilir. Ayıplı ürünün iade ve yeniden gönderim masrafları Satıcıya aittir."
+          ]
+        },
+        {
+          "h": "Madde 8 · Kişisel veriler",
+          "p": [
+            "Alıcının sipariş sırasında verdiği kişisel veriler, siparişin alınması, teslimatı, faturalandırılması ve yasal yükümlülüklerin yerine getirilmesi amacıyla, KVKK Aydınlatma Metni'nde açıklandığı şekilde işlenir."
+          ]
+        },
+        {
+          "h": "Madde 9 · Uyuşmazlıkların çözümü",
+          "p": [
+            "Bu sözleşmeden doğan uyuşmazlıklarda, Ticaret Bakanlığınca her yıl ilan edilen parasal sınırlar dahilinde Alıcının yerleşim yerindeki veya işlemin yapıldığı yerdeki Tüketici Hakem Heyetleri, bu sınırları aşan uyuşmazlıklarda Tüketici Mahkemeleri yetkilidir."
+          ]
+        },
+        {
+          "h": "Madde 10 · Yürürlük",
+          "p": [
+            "Alıcı, sipariş vermeden önce Ön Bilgilendirme Formu'nu ve bu sözleşmeyi okuduğunu, elektronik ortamda onayladığını kabul eder. Sözleşme metni ve sipariş bilgileri Satıcı tarafından saklanır ve sipariş onayı e-postasıyla Alıcıya iletilir."
+          ]
+        }
+      ]
+    },
+    "iade-ve-cayma": {
+      "title": "İade ve Cayma Koşulları",
+      "intro": "Eshki siparişlerinizde iade ve cayma hakkınızı nasıl kullanacağınızı kısaca aşağıda bulabilirsiniz. Ayrıntılar Ön Bilgilendirme Formu ve Mesafeli Satış Sözleşmesi'nde yer alır.",
+      "sections": [
+        {
+          "h": "14 gün cayma hakkı",
+          "p": [
+            "Ürünü teslim aldığınız günden itibaren 14 gün içinde, gerekçe göstermeden siparişinizden cayabilirsiniz. Bunun için {eposta} adresine e-posta göndermeniz ya da {telefon} numarasını aramanız yeterlidir."
+          ]
+        },
+        {
+          "h": "Açılmış ürünler",
+          "p": [
+            "Nar ekşisi bir gıda ürünüdür. Sağlık ve hijyen nedeniyle, kapağı ya da mühürlü ambalajı açılmış şişeler iade alınmaz. Açılmamış ürünlerde cayma hakkınız geçerlidir."
+          ]
+        },
+        {
+          "h": "İade gönderimi ve ödeme iadesi",
+          "p": [
+            "Bildiriminizden sonra size anlaşmalı kargo şirketini ve iade kodunu iletiriz; ürünü 10 gün içinde bu kargoyla gönderirsiniz, kargo bedeli bize aittir.",
+            "Bildiriminiz bize ulaştıktan sonra 14 gün içinde ödediğiniz tutarın tamamı kartınıza iade edilir."
+          ]
+        },
+        {
+          "h": "Hasarlı veya hatalı ürün",
+          "p": [
+            "Ürün hasarlı ya da hatalı ulaşırsa fotoğrafla birlikte bize bildirin; ürünü ücretsiz yeniler ya da bedelini iade ederiz. Bu durumda tüm kargo masrafları bize aittir."
+          ]
+        }
+      ]
+    },
+    "kvkk": {
+      "title": "Kişisel Verilerin Korunması Aydınlatma Metni",
+      "intro": "{unvan} (\"Şirket\") olarak, 6698 sayılı Kişisel Verilerin Korunması Kanunu (\"KVKK\") uyarınca veri sorumlusu sıfatıyla, eshki.com.tr üzerinden paylaştığınız kişisel verileri aşağıda açıklanan şekilde işliyoruz.",
+      "sections": [
+        {
+          "h": "İşlenen kişisel veriler",
+          "p": [
+            "Sipariş verdiğinizde: ad soyad, telefon, e-posta, teslimat adresi, şehir, sipariş ve hediye notu, sipariş içeriği ve tutarı, işlem tarihi ve IP adresi.",
+            "Kurumsal talep formunda: şirket adı, yetkili adı ve unvanı, telefon, e-posta, şehir, talep ayrıntıları ve yüklediğiniz dosyalar.",
+            "Kart bilgileriniz Şirketimize ulaşmaz; ödeme, PayTR Ödeme ve Elektronik Para Kuruluşu A.Ş. tarafından alınır."
+          ]
+        },
+        {
+          "h": "İşleme amaçları ve hukuki sebepler",
+          "p": [
+            "Verileriniz; siparişinizin alınması, ödemenin doğrulanması, ürünün teslimi, faturalandırma, iade ve cayma işlemleri, sizinle iletişim kurulması ve yasal yükümlülüklerimizin yerine getirilmesi amaçlarıyla işlenir.",
+            "Bu işleme, KVKK'nın 5. maddesinin 2. fıkrasındaki sözleşmenin kurulması ve ifası (c), hukuki yükümlülüğün yerine getirilmesi (ç) ve meşru menfaat (f) hukuki sebeplerine dayanır."
+          ]
+        },
+        {
+          "h": "Aktarım",
+          "p": [
+            "Verileriniz, yalnızca yukarıdaki amaçlarla sınırlı olarak; ödeme kuruluşu PayTR'ye, teslimatı yapan kargo şirketine, barındırma (hosting) hizmeti aldığımız firmaya, mali müşavir ve yetkili kamu kurumlarına, kanunen gerekli olduğu ölçüde aktarılabilir."
+          ]
+        },
+        {
+          "h": "Saklama süresi",
+          "p": [
+            "Sipariş ve fatura kayıtları, ilgili mevzuatta öngörülen süreler (Türk Ticaret Kanunu ve Vergi Usul Kanunu uyarınca 10 yıl) boyunca saklanır; süre sonunda silinir veya anonim hale getirilir."
+          ]
+        },
+        {
+          "h": "Haklarınız",
+          "p": [
+            "KVKK'nın 11. maddesi uyarınca; verilerinizin işlenip işlenmediğini öğrenme, bilgi talep etme, düzeltilmesini veya silinmesini isteme, aktarıldığı üçüncü kişileri öğrenme, itiraz etme ve zararın giderilmesini talep etme haklarına sahipsiniz.",
+            "Taleplerinizi {eposta} adresine ya da {adres} adresine yazılı olarak iletebilirsiniz. Başvurunuz en geç 30 gün içinde ücretsiz olarak sonuçlandırılır."
+          ]
+        }
+      ]
+    }
+  }
+}

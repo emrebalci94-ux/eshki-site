@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { createOrder } from "@/lib/api/orders.functions";
+import { ApiError, paymentStatus, publicSettings, startPayment } from "@/lib/api/orders.functions";
 import { CONTACT } from "./brand";
 import { findVariant, formatTL, gramsLabel } from "./catalog";
 
@@ -114,8 +114,41 @@ export function useCart(): CartApi {
   return ctx;
 }
 
-type Step = "sepet" | "bilgi" | "tamam";
-type FieldErrors = Partial<Record<"name" | "phone" | "email" | "city" | "address", string>>;
+type Step = "sepet" | "bilgi" | "odeme" | "tamam" | "hata";
+type FieldErrors = Partial<Record<"name" | "phone" | "email" | "city" | "address" | "contract", string>>;
+
+interface PendingPayment {
+  code: string;
+  statusToken: string;
+  iframeToken: string;
+  total: number;
+  testMode: boolean;
+}
+
+const PAYTR_RESIZER = "https://www.paytr.com/js/iframeResizer.min.js";
+
+declare global {
+  interface Window {
+    iFrameResize?: (options: Record<string, unknown>, target: string | HTMLElement) => void;
+  }
+}
+
+function loadResizer(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  if (window.iFrameResize) return Promise.resolve();
+  const existing = document.querySelector<HTMLScriptElement>(`script[src="${PAYTR_RESIZER}"]`);
+  if (existing) {
+    return new Promise((resolve) => existing.addEventListener("load", () => resolve(), { once: true }));
+  }
+  return new Promise((resolve) => {
+    const script = document.createElement("script");
+    script.src = PAYTR_RESIZER;
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => resolve();
+    document.head.appendChild(script);
+  });
+}
 
 function validate(form: FormData): FieldErrors {
   const errors: FieldErrors = {};
@@ -126,11 +159,19 @@ function validate(form: FormData): FieldErrors {
   const address = String(form.get("address") ?? "").trim();
   if (name.length < 3) errors.name = "Adınızı ve soyadınızı yazın.";
   if (phone.length < 10 || phone.length > 13) errors.phone = "Size ulaşabileceğimiz bir telefon numarası yazın.";
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = "E-posta adresini kontrol edin.";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = "Sipariş onayı için e-posta adresinizi yazın.";
+  else if (/[^\x20-\x7E]/.test(email)) errors.email = "E-posta adresinde Türkçe karakter kullanmayın.";
   if (city.length < 2) errors.city = "Şehri yazın.";
   if (address.length < 10) errors.address = "Mahalle, sokak ve kapı numarasıyla açık adresi yazın.";
+  if (form.get("contract") !== "on") errors.contract = "Devam etmek için sözleşmeleri onaylayın.";
   return errors;
 }
+
+const START_ERRORS: Record<string, string> = {
+  INVALID_EMAIL: "E-posta adresini kontrol edin; Türkçe karakter kullanmayın.",
+  INVALID_PHONE: "Telefon numarasını kontrol edin.",
+  PAYMENT_NOT_CONFIGURED: "Online ödeme şu anda kapalı.",
+};
 
 export function CartDrawer() {
   const cart = useCart();
@@ -139,8 +180,12 @@ export function CartDrawer() {
   const [gift, setGift] = useState(false);
   const [sending, setSending] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ code: string; subtotal: number } | null>(null);
+  const [pending, setPending] = useState<PendingPayment | null>(null);
+  const [done, setDone] = useState<{ code: string; total: number; confirmed: boolean } | null>(null);
+  const [shipping, setShipping] = useState(0);
+  const [paymentReady, setPaymentReady] = useState(true);
   const panelRef = useRef<HTMLDivElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
   const { open, setOpen } = cart;
 
   useEffect(() => {
@@ -159,18 +204,118 @@ export function CartDrawer() {
     };
   }, [open, setOpen]);
 
+  // Kargo ücreti ve ödemenin açık olup olmadığı, sepet açılınca sunucudan okunur.
   useEffect(() => {
-    if (!open && step === "tamam") {
+    if (!open) return;
+    let cancelled = false;
+    publicSettings()
+      .then((s) => {
+        if (cancelled) return;
+        setShipping(s.shipping);
+        setPaymentReady(s.paymentReady);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open && (step === "tamam" || step === "hata")) {
       const id = window.setTimeout(() => {
         setStep("sepet");
         setDone(null);
+        setPending(null);
       }, 600);
       return () => window.clearTimeout(id);
     }
     return undefined;
   }, [open, step]);
 
+  const finish = useCallback(
+    (state: "odendi" | "basarisiz" | "bekliyor", payment: PendingPayment) => {
+      if (state === "basarisiz") {
+        setStep("hata");
+        return;
+      }
+      setDone({ code: payment.code, total: payment.total, confirmed: state === "odendi" });
+      cart.clear();
+      setGift(false);
+      setStep("tamam");
+    },
+    [cart],
+  );
+
+  // Ödeme ekranı açıkken sonucu sunucudan takip et (PayTR bildirimi birkaç saniye gecikebilir).
+  useEffect(() => {
+    if (step !== "odeme" || !pending) return;
+    let stopped = false;
+    let returned = false;
+    let returnedAt = 0;
+    let timer = 0;
+
+    const check = async () => {
+      if (stopped) return;
+      try {
+        const res = await paymentStatus(pending.code, pending.statusToken);
+        if (res.payment === "odendi") {
+          finish("odendi", pending);
+          return;
+        }
+        if (res.payment === "basarisiz" || res.payment === "tutar_hatasi") {
+          finish("basarisiz", pending);
+          return;
+        }
+      } catch {
+        // geçici hata: bir sonraki denemede tekrar bakılır
+      }
+      if (returned && Date.now() - returnedAt > 45000) {
+        // Kullanıcı başarı sayfasına döndü ama bildirim henüz gelmedi.
+        finish("bekliyor", pending);
+        return;
+      }
+      timer = window.setTimeout(check, returned ? 1500 : 5000);
+    };
+
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      const msg = event.data as { source?: string; result?: string } | null;
+      if (!msg || msg.source !== "eshki-paytr") return;
+      if (msg.result === "hata") {
+        returned = true;
+        returnedAt = Date.now() - 40000; // hata sayfası: kısa bir son kontrolden sonra hata göster
+      } else {
+        returned = true;
+        returnedAt = Date.now();
+      }
+      window.clearTimeout(timer);
+      void check();
+    };
+
+    window.addEventListener("message", onMessage);
+    timer = window.setTimeout(check, 5000);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+      window.removeEventListener("message", onMessage);
+    };
+  }, [step, pending, finish]);
+
+  useEffect(() => {
+    if (step !== "odeme" || !pending) return;
+    let cancelled = false;
+    void loadResizer().then(() => {
+      if (!cancelled && window.iFrameResize && iframeRef.current) {
+        window.iFrameResize({}, iframeRef.current);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [step, pending]);
+
   const close = () => setOpen(false);
+  const total = cart.subtotal + shipping;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -185,12 +330,12 @@ export function CartDrawer() {
     }
     setSending(true);
     try {
-      const result = await createOrder({
+      const result = await startPayment({
         data: {
           customer: {
             name: String(form.get("name") ?? ""),
             phone: String(form.get("phone") ?? ""),
-            email: String(form.get("email") ?? ""),
+            email: String(form.get("email") ?? "").trim(),
             city: String(form.get("city") ?? ""),
             address: String(form.get("address") ?? ""),
             note: String(form.get("note") ?? ""),
@@ -198,16 +343,24 @@ export function CartDrawer() {
             giftNote: gift ? String(form.get("giftNote") ?? "") : "",
           },
           items: cart.lines,
+          contract: true,
           website: String(form.get("website") ?? ""),
         },
       });
-      setDone({ code: result.code, subtotal: result.subtotal });
-      cart.clear();
-      setGift(false);
-      setStep("tamam");
-    } catch {
+      setPending({
+        code: result.code,
+        statusToken: result.statusToken,
+        iframeToken: result.iframeToken,
+        total: result.total,
+        testMode: result.testMode,
+      });
+      setStep("odeme");
+    } catch (error) {
+      const code = error instanceof ApiError ? error.code : "";
+      const detail = error instanceof ApiError && error.reason ? ` (${error.reason})` : "";
       setServerError(
-        `Siparişiniz şu anda iletilemedi. Lütfen yeniden deneyin ya da ${CONTACT.phoneDisplay} numarasını arayın.`,
+        (START_ERRORS[code] ??
+          `Ödeme şu anda başlatılamadı. Lütfen yeniden deneyin ya da ${CONTACT.phoneDisplay} numarasını arayın.`) + detail,
       );
     } finally {
       setSending(false);
@@ -219,8 +372,38 @@ export function CartDrawer() {
     "aria-describedby": errors[key] ? `hata-${key}` : undefined,
   });
 
+  const title =
+    step === "sepet"
+      ? "Sepetiniz"
+      : step === "bilgi"
+        ? "Teslimat bilgileri"
+        : step === "odeme"
+          ? "Güvenli ödeme"
+          : step === "hata"
+            ? "Ödeme tamamlanmadı"
+            : "Teşekkür ederiz";
+
+  const Sums = () => (
+    <>
+      <div className="es-cart__sum es-cart__sum--sub">
+        <span>Ara toplam</span>
+        <span>{formatTL(cart.subtotal)}</span>
+      </div>
+      {shipping > 0 ? (
+        <div className="es-cart__sum es-cart__sum--sub">
+          <span>Kargo</span>
+          <span>{formatTL(shipping)}</span>
+        </div>
+      ) : null}
+      <div className="es-cart__sum">
+        <span>Toplam</span>
+        <strong>{formatTL(total)}</strong>
+      </div>
+    </>
+  );
+
   return (
-    <div className="es-cart" data-open={open ? "true" : "false"} inert={!open}>
+    <div className="es-cart" data-open={open ? "true" : "false"} data-step={step} inert={!open}>
       <div className="es-cart__scrim" onClick={close} aria-hidden="true" />
       <div
         aria-labelledby="sepet-baslik"
@@ -232,7 +415,7 @@ export function CartDrawer() {
       >
         <div className="es-cart__head">
           <h2 className="es-cart__title" id="sepet-baslik">
-            {step === "sepet" ? "Sepetiniz" : step === "bilgi" ? "Teslimat bilgileri" : "Teşekkür ederiz"}
+            {title}
           </h2>
           <button className="es-cart__close" onClick={close} type="button">
             Kapat
@@ -285,16 +468,20 @@ export function CartDrawer() {
 
         {step === "sepet" && cart.lines.length > 0 ? (
           <div className="es-cart__foot">
-            <div className="es-cart__sum">
-              <span>Ara toplam</span>
-              <strong>{formatTL(cart.subtotal)}</strong>
-            </div>
+            <Sums />
             <p className="es-cart__hint">
-              Fiyatlara KDV dahildir. Kargo ücreti alıcıya aittir. Ödeme ve teslimat, satış ekibimizin onay aramasında netleşir.
+              Fiyatlara KDV dahildir. Ödemenizi PayTR güvencesiyle kredi veya banka kartınızla yaparsınız.
             </p>
-            <button className="es-checkout" onClick={() => setStep("bilgi")} type="button">
-              Siparişi tamamla
-            </button>
+            {paymentReady ? (
+              <button className="es-checkout" onClick={() => setStep("bilgi")} type="button">
+                Siparişi tamamla
+              </button>
+            ) : (
+              <p className="es-cart__hint">
+                Online ödeme şu anda kapalı. Sipariş için <a href={CONTACT.phoneHref}>{CONTACT.phoneDisplay}</a>{" "}
+                numarasını arayabilirsiniz.
+              </p>
+            )}
           </div>
         ) : null}
 
@@ -303,32 +490,32 @@ export function CartDrawer() {
             <div className="es-cart__body">
               <div className="es-field">
                 <label htmlFor="f-name">Ad soyad</label>
-                <input autoComplete="name" id="f-name" name="name" type="text" {...fieldProps("name")} />
+                <input autoComplete="name" id="f-name" maxLength={60} name="name" type="text" {...fieldProps("name")} />
                 {errors.name ? <p className="es-field__err" id="hata-name">{errors.name}</p> : null}
               </div>
               <div className="es-field">
                 <label htmlFor="f-phone">Cep telefonu</label>
-                <input autoComplete="tel" id="f-phone" inputMode="tel" name="phone" placeholder="05xx xxx xx xx" type="tel" {...fieldProps("phone")} />
+                <input autoComplete="tel" id="f-phone" inputMode="tel" maxLength={20} name="phone" placeholder="05xx xxx xx xx" type="tel" {...fieldProps("phone")} />
                 {errors.phone ? <p className="es-field__err" id="hata-phone">{errors.phone}</p> : null}
               </div>
               <div className="es-field">
-                <label htmlFor="f-email">E-posta (isteğe bağlı)</label>
-                <input autoComplete="email" id="f-email" inputMode="email" name="email" type="email" {...fieldProps("email")} />
+                <label htmlFor="f-email">E-posta</label>
+                <input autoComplete="email" id="f-email" inputMode="email" maxLength={100} name="email" type="email" {...fieldProps("email")} />
                 {errors.email ? <p className="es-field__err" id="hata-email">{errors.email}</p> : null}
               </div>
               <div className="es-field">
                 <label htmlFor="f-city">Şehir</label>
-                <input autoComplete="address-level1" id="f-city" name="city" type="text" {...fieldProps("city")} />
+                <input autoComplete="address-level1" id="f-city" maxLength={60} name="city" type="text" {...fieldProps("city")} />
                 {errors.city ? <p className="es-field__err" id="hata-city">{errors.city}</p> : null}
               </div>
               <div className="es-field">
                 <label htmlFor="f-address">Açık adres</label>
-                <textarea autoComplete="street-address" id="f-address" name="address" rows={3} {...fieldProps("address")} />
+                <textarea autoComplete="street-address" id="f-address" maxLength={380} name="address" rows={3} {...fieldProps("address")} />
                 {errors.address ? <p className="es-field__err" id="hata-address">{errors.address}</p> : null}
               </div>
               <div className="es-field">
                 <label htmlFor="f-note">Sipariş notu (isteğe bağlı)</label>
-                <textarea id="f-note" name="note" rows={2} />
+                <textarea id="f-note" maxLength={600} name="note" rows={2} />
               </div>
               <label className="es-check" htmlFor="f-gift">
                 <input checked={gift} id="f-gift" name="gift" onChange={(e) => setGift(e.target.checked)} type="checkbox" />
@@ -340,23 +527,34 @@ export function CartDrawer() {
                   <textarea id="f-giftnote" maxLength={300} name="giftNote" rows={3} />
                 </div>
               ) : null}
+              <label className="es-check es-check--legal" htmlFor="f-contract">
+                <input id="f-contract" name="contract" type="checkbox" {...fieldProps("contract")} />
+                <span>
+                  <a href="/on-bilgilendirme/" rel="noopener" target="_blank">
+                    Ön Bilgilendirme Formu
+                  </a>{" "}
+                  ve{" "}
+                  <a href="/mesafeli-satis-sozlesmesi/" rel="noopener" target="_blank">
+                    Mesafeli Satış Sözleşmesi
+                  </a>
+                  'ni okudum, onaylıyorum.
+                </span>
+              </label>
+              {errors.contract ? <p className="es-field__err" id="hata-contract">{errors.contract}</p> : null}
               <div aria-hidden="true" className="es-hp">
                 <label htmlFor="f-website">Web sitesi</label>
                 <input autoComplete="off" id="f-website" name="website" tabIndex={-1} type="text" />
               </div>
             </div>
             <div className="es-cart__foot">
-              <div className="es-cart__sum">
-                <span>Ara toplam</span>
-                <strong>{formatTL(cart.subtotal)}</strong>
-              </div>
+              <Sums />
               {serverError ? (
                 <p className="es-field__err" role="alert">
                   {serverError}
                 </p>
               ) : null}
               <button className="es-checkout" disabled={sending || cart.lines.length === 0} type="submit">
-                {sending ? "Gönderiliyor" : "Siparişi gönder"}
+                {sending ? "Ödeme hazırlanıyor" : "Ödemeye geç"}
               </button>
               <button className="es-cart__back" onClick={() => setStep("sepet")} type="button">
                 Sepete dön
@@ -365,19 +563,58 @@ export function CartDrawer() {
           </form>
         ) : null}
 
+        {step === "odeme" && pending ? (
+          <div className="es-cart__body es-cart__pay">
+            {pending.testMode ? <p className="es-cart__test">Test modu: gerçek ödeme alınmaz.</p> : null}
+            <p className="es-cart__hint">
+              Sipariş {pending.code} · Toplam {formatTL(pending.total)}
+            </p>
+            <iframe
+              className="es-paytr"
+              id="paytriframe"
+              ref={iframeRef}
+              src={`https://www.paytr.com/odeme/guvenli/${pending.iframeToken}`}
+              title="PayTR güvenli ödeme"
+            />
+          </div>
+        ) : null}
+
         {step === "tamam" && done ? (
           <div className="es-cart__body es-cart__done">
             <p className="es-done__label">Sipariş numaranız</p>
             <p className="es-done__code">{done.code}</p>
-            <p>
-              Siparişiniz bize ulaştı. Satış ekibimiz tutar ve adres teyidi için kısa süre içinde sizi arayacak.
-            </p>
+            {done.confirmed ? (
+              <p>Ödemeniz alındı, siparişiniz hazırlanmaya başladı. Kargoya verildiğinde sizi bilgilendireceğiz.</p>
+            ) : (
+              <p>
+                Ödemeniz bankadan onaylanıyor. Onay birkaç dakika içinde sipariş kaydınıza işlenir; bu sayfayı kapatabilirsiniz.
+              </p>
+            )}
             <p className="es-done__phone">
               Sorularınız için <a href={CONTACT.phoneHref}>{CONTACT.phoneDisplay}</a>
             </p>
             <button className="es-checkout" onClick={close} type="button">
               Kapat
             </button>
+          </div>
+        ) : null}
+
+        {step === "hata" ? (
+          <div className="es-cart__body es-cart__done">
+            <p>Ödemeniz tamamlanmadı, kartınızdan tutar çekilmedi. Bilgilerinizi kontrol edip yeniden deneyebilirsiniz.</p>
+            <button
+              className="es-checkout"
+              onClick={() => {
+                setPending(null);
+                setStep("bilgi");
+              }}
+              type="button"
+            >
+              Yeniden dene
+            </button>
+            <p className="es-done__phone">
+              Yardım için <a href={CONTACT.phoneHref}>{CONTACT.phoneDisplay}</a>
+            </p>
           </div>
         ) : null}
       </div>
