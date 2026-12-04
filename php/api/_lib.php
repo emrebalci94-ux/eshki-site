@@ -86,12 +86,23 @@ function db(): PDO
     foreach ($pdo->query('PRAGMA table_info(quotes)')->fetchAll() as $col) {
         $qcols[$col['name']] = true;
     }
-    if (!isset($qcols['shipping_kdv'])) {
-        $pdo->exec('ALTER TABLE quotes ADD COLUMN shipping_kdv INTEGER');
+    foreach (['shipping_kdv' => 'INTEGER', 'ship_status' => 'TEXT', 'cargo_company' => 'TEXT', 'tracking_no' => 'TEXT', 'shipped_at' => 'TEXT', 'packed_at' => 'TEXT', 'packed_by' => 'TEXT'] as $c => $t) {
+        if (!isset($qcols[$c])) {
+            $pdo->exec("ALTER TABLE quotes ADD COLUMN $c $t");
+        }
     }
     $pdo->exec("CREATE TABLE IF NOT EXISTS quote_payments (
         merchant_oid TEXT PRIMARY KEY, quote_id INTEGER NOT NULL, total_kurus INTEGER NOT NULL,
         created_at TEXT NOT NULL DEFAULT (datetime('now')), status TEXT NOT NULL DEFAULT 'bekliyor')");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS staff_users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, pass_hash TEXT NOT NULL,
+        active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT (datetime('now')), last_login TEXT)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS staff_sessions (
+        token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), expires_at TEXT NOT NULL)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS order_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now')),
+        actor TEXT NOT NULL, action TEXT NOT NULL, detail TEXT)");
+    $pdo->exec('CREATE INDEX IF NOT EXISTS order_events_ref_idx ON order_events (ref)');
     migrate_orders($pdo);
     $have = [];
     foreach ($pdo->query('PRAGMA table_info(corporate_requests)')->fetchAll() as $col) {
@@ -137,6 +148,8 @@ function migrate_orders(PDO $pdo): void
         'tracking_no' => 'TEXT',
         'shipped_at' => 'TEXT',
         'shipping_kdv_rate' => 'INTEGER',
+        'packed_at' => 'TEXT',
+        'packed_by' => 'TEXT',
     ];
     foreach ($add as $name => $type) {
         if (!isset($have[$name])) {
@@ -953,4 +966,71 @@ function banner_info(): ?array
         return null;
     }
     return ['text' => $text, 'until' => $until];
+}
+
+
+// ── Depo ekibi ─────────────────────────────────────────────────────────
+
+/** Sipariş ve teklif geçmişine kayıt (kim, ne zaman, ne yaptı). */
+function log_event(string $ref, string $actor, string $action, string $detail = ''): void
+{
+    db()->prepare('INSERT INTO order_events (ref, actor, action, detail) VALUES (?, ?, ?, ?)')
+        ->execute([$ref, mb_substr($actor, 0, 60, 'UTF-8'), $action, mb_substr($detail, 0, 300, 'UTF-8')]);
+}
+
+/** @return array<string,array<int,array{at:string,actor:string,action:string,detail:string}>> */
+function events_by_ref(array $refs): array
+{
+    if (count($refs) === 0) {
+        return [];
+    }
+    $out = [];
+    $in = implode(',', array_fill(0, count($refs), '?'));
+    $stmt = db()->prepare("SELECT ref, at, actor, action, detail FROM order_events WHERE ref IN ($in) ORDER BY id");
+    $stmt->execute(array_values($refs));
+    foreach ($stmt->fetchAll() as $e) {
+        $out[$e['ref']][] = ['at' => $e['at'], 'actor' => $e['actor'], 'action' => $e['action'], 'detail' => (string) ($e['detail'] ?? '')];
+    }
+    return $out;
+}
+
+/** Depo oturumu: geçerliyse kullanıcıyı döndürür. */
+function staff_from_token(string $token): ?array
+{
+    if (!preg_match('/^[a-f0-9]{64}$/', $token)) {
+        return null;
+    }
+    $stmt = db()->prepare("SELECT u.id, u.name FROM staff_sessions s JOIN staff_users u ON u.id = s.user_id
+        WHERE s.token_hash = ? AND s.expires_at > datetime('now') AND u.active = 1");
+    $stmt->execute([hash('sha256', $token)]);
+    $u = $stmt->fetch();
+    return $u ?: null;
+}
+
+/** Kurumsal teklif kargoya verilince firmaya e-posta. */
+function send_quote_shipping_mail(int $quoteId): bool
+{
+    $stmt = db()->prepare('SELECT * FROM quotes WHERE id = ?');
+    $stmt->execute([$quoteId]);
+    $q = $stmt->fetch();
+    $r = $q ? request_by_code((string) $q['request_code']) : null;
+    $billing = $q ? json_list((string) ($q['billing_json'] ?? '')) : [];
+    $to = (string) ($billing['email'] ?? ($r['email'] ?? ''));
+    if (!$q || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        return false;
+    }
+    $l = [];
+    $l[] = 'Merhaba ' . ($r['contact_name'] ?? '') . ',';
+    $l[] = '';
+    $l[] = $q['quote_no'] . ' numaralı Eshki kurumsal siparişiniz kargoya verildi.';
+    $l[] = '';
+    $l[] = 'Kargo firması: ' . (CARGO_COMPANIES[$q['cargo_company']]['name'] ?? $q['cargo_company']);
+    $l[] = 'Takip numarası: ' . $q['tracking_no'];
+    $url = tracking_url((string) $q['cargo_company'], (string) $q['tracking_no']);
+    if ($url !== '') {
+        $l[] = 'Kargonuzu buradan izleyebilirsiniz: ' . $url;
+    }
+    $l[] = '';
+    $l[] = 'Eshki · eshki.com.tr';
+    return send_plain_mail($to, 'Eshki kurumsal siparişiniz kargoda: ' . $q['quote_no'], implode("\r\n", $l));
 }

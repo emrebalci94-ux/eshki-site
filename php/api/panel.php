@@ -35,6 +35,12 @@ function panel_quote(array $q): array
         'paidAt' => (string) ($q['paid_at'] ?? ''),
         'testPayment' => (int) $q['test_payment'] === 1,
         'failedReason' => (string) ($q['failed_reason'] ?? ''),
+        'shipStatus' => (string) ($q['ship_status'] ?? ''),
+        'cargoCompany' => (string) ($q['cargo_company'] ?? ''),
+        'trackingNo' => (string) ($q['tracking_no'] ?? ''),
+        'trackingUrl' => tracking_url((string) ($q['cargo_company'] ?? ''), (string) ($q['tracking_no'] ?? '')),
+        'shippedAt' => (string) ($q['shipped_at'] ?? ''),
+        'packedBy' => (string) ($q['packed_by'] ?? ''),
     ];
 }
 
@@ -79,7 +85,8 @@ switch ($action) {
         }
         $rows = $pdo->query('SELECT code, created_at, status, name, phone, email, city, address, note, gift, gift_note, items_json, subtotal_kurus, item_count,
             payment_status, shipping_kurus, total_kurus, paid_kurus, payment_type, installment, failed_reason, test_payment, paid_at,
-            cargo_company, tracking_no, shipped_at, shipping_kdv_rate FROM orders ORDER BY id DESC LIMIT 500')->fetchAll();
+            cargo_company, tracking_no, shipped_at, shipping_kdv_rate, packed_at, packed_by FROM orders ORDER BY id DESC LIMIT 500')->fetchAll();
+        $events = events_by_ref(array_column($rows, 'code'));
         $orders = [];
         foreach ($rows as $r) {
             $orders[] = [
@@ -110,6 +117,9 @@ switch ($action) {
                 'trackingNo' => (string) ($r['tracking_no'] ?? ''),
                 'trackingUrl' => tracking_url((string) ($r['cargo_company'] ?? ''), (string) ($r['tracking_no'] ?? '')),
                 'shippedAt' => (string) ($r['shipped_at'] ?? ''),
+                'packedAt' => (string) ($r['packed_at'] ?? ''),
+                'packedBy' => (string) ($r['packed_by'] ?? ''),
+                'events' => $events[$r['code']] ?? [],
                 'kdv' => array_map(function ($rate, $mk) {
                     return ['rate' => $rate, 'base' => $mk[0] / 100, 'kdv' => $mk[1] / 100];
                 }, array_keys($b = order_kdv_breakdown($r)), array_values($b)),
@@ -237,6 +247,7 @@ switch ($action) {
                 error_log('eshki kargo e-postasi: ' . $e->getMessage());
             }
         }
+        log_event($code, 'Yönetici', 'kargo', CARGO_COMPANIES[$company]['name'] . ' · ' . $trackingNo . ($mailed ? ' · müşteriye e-posta gitti' : ''));
         json_out(['ok' => true, 'mailed' => $mailed, 'trackingUrl' => tracking_url($company, $trackingNo)]);
 
     case 'listProducts':
@@ -293,6 +304,7 @@ switch ($action) {
             fail('INVALID');
         }
         $pdo->prepare('UPDATE orders SET status = ? WHERE code = ?')->execute([$status, $code]);
+        log_event($code, 'Yönetici', 'durum', 'Durumu değiştirdi: ' . $status);
         json_out(['ok' => true]);
 
     case 'listRequests':
@@ -500,6 +512,53 @@ switch ($action) {
             'type' => $file['type'],
             'data' => base64_encode((string) file_get_contents($path)),
         ]);
+
+    case 'listStaff':
+        if (check_key($key) !== 'ok') {
+            json_out(['ok' => false, 'staff' => []]);
+        }
+        $staff = [];
+        foreach ($pdo->query('SELECT id, name, active, created_at, last_login FROM staff_users ORDER BY name')->fetchAll() as $u) {
+            $staff[] = ['id' => (int) $u['id'], 'name' => $u['name'], 'active' => (int) $u['active'] === 1, 'createdAt' => $u['created_at'], 'lastLogin' => (string) ($u['last_login'] ?? '')];
+        }
+        json_out(['ok' => true, 'staff' => $staff]);
+
+    case 'addStaff':
+        if (check_key($key) !== 'ok') {
+            json_out(['ok' => false]);
+        }
+        $name = str_field($data, 'name', 2, 40);
+        $pw = (string) ($data['password'] ?? '');
+        if (mb_strlen($pw, 'UTF-8') < 6 || mb_strlen($pw, 'UTF-8') > 100) {
+            fail('WEAK_PASSWORD');
+        }
+        try {
+            $pdo->prepare('INSERT INTO staff_users (name, pass_hash) VALUES (?, ?)')->execute([$name, hash_panel_password($pw)]);
+        } catch (PDOException $e) {
+            fail('NAME_TAKEN', 409);
+        }
+        json_out(['ok' => true]);
+
+    case 'updateStaff':
+        if (check_key($key) !== 'ok') {
+            json_out(['ok' => false]);
+        }
+        $id = (int) ($data['id'] ?? 0);
+        if (isset($data['active'])) {
+            $pdo->prepare('UPDATE staff_users SET active = ? WHERE id = ?')->execute([!empty($data['active']) ? 1 : 0, $id]);
+            if (empty($data['active'])) {
+                $pdo->prepare('DELETE FROM staff_sessions WHERE user_id = ?')->execute([$id]);
+            }
+        }
+        if (isset($data['password'])) {
+            $pw = (string) $data['password'];
+            if (mb_strlen($pw, 'UTF-8') < 6 || mb_strlen($pw, 'UTF-8') > 100) {
+                fail('WEAK_PASSWORD');
+            }
+            $pdo->prepare('UPDATE staff_users SET pass_hash = ? WHERE id = ?')->execute([hash_panel_password($pw), $id]);
+            $pdo->prepare('DELETE FROM staff_sessions WHERE user_id = ?')->execute([$id]);
+        }
+        json_out(['ok' => true]);
 
     default:
         fail('UNKNOWN_ACTION', 404);

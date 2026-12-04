@@ -73,19 +73,54 @@ const SLIP_CSS = `
   .slip .r { text-align: right; }
   .slip .sum td { border-bottom: 0; }
   .slip .total td { font-weight: 700; border-top: 2px solid #111; }
+  .slip .note.gift p { font-size: 15pt; font-family: Georgia, serif; font-style: italic; }
   .slip .kdv td { color: #555; font-size: 10pt; padding-top: 2px; padding-bottom: 2px; }
   .slip .note { margin-top: 18px; padding: 12px; border: 1px solid #ddd; }
   .slip footer { margin-top: 28px; font-size: 10pt; }
   @media screen { body { background: #ddd; } .slip { max-width: 210mm; margin: 16px auto; padding: 14mm 16mm; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.2); } }
 `;
 
+/** Etiket ve paket fişi için gereken en az bilgi (depo ekranı fiyat görmez). */
+export interface PrintJob {
+  code: string;
+  createdAt: string;
+  name: string;
+  company?: string;
+  address: string;
+  city: string;
+  phone: string;
+  gift: boolean;
+  giftNote: string;
+  note: string;
+  items: { name: string; qty: number }[];
+}
+
+/** Fiyatsız paket fişi: kutuya konur; hediye notu varsa büyük basılır. */
+function packSlip(o: PrintJob): string {
+  return `<section class="page slip">
+    <header>
+      <div><p class="brand">Eshki</p><p class="muted">Nar ekşisi · eshki.com.tr</p></div>
+      <div class="r"><h1>${o.gift ? "Hediye paketi" : "Paket fişi"}</h1><p>${esc(o.code)}</p><p class="muted">${esc(formatDate(o.createdAt))}</p></div>
+    </header>
+    <div class="cols">
+      <div><h2>Teslimat</h2>${o.company ? `<p><strong>${esc(o.company)}</strong></p>` : ""}<p><strong>${esc(o.name)}</strong></p><p>${esc(o.address)}</p><p>${esc(o.city)}</p><p>${esc(o.phone)}</p></div>
+      <div><h2>Gönderen</h2><p>Eshki</p><p>${esc(SELLER.adres ?? "")}</p><p>${esc(SELLER.telefon ?? "")} · ${esc(SELLER.eposta ?? "")}</p></div>
+    </div>
+    <table><thead><tr><th>Adet</th><th>Ürün</th></tr></thead>
+      <tbody>${o.items.map((it) => `<tr><td>${it.qty}</td><td>${esc(it.name)}</td></tr>`).join("")}</tbody></table>
+    ${o.gift ? `<div class="note gift"><h2>Hediye notu</h2><p>${esc(o.giftNote || "—")}</p></div>` : ""}
+    <footer class="muted">Afiyet olsun. Sorularınız için ${esc(SELLER.telefon ?? "")} · ${esc(SELLER.eposta ?? "")}</footer>
+  </section>`;
+}
+
 /** 10 x 15 cm kargo etiketi (termal etiket yazıcısı için). */
-function label(o: AdminOrder): string {
+function label(o: PrintJob): string {
   const count = o.items.reduce((n, it) => n + it.qty, 0);
   return `<section class="page label">
     <div class="from"><p class="cap">Gönderen</p><p><strong>Eshki</strong> · ${esc(SELLER.telefon ?? "")}</p><p>${esc(SELLER.adres ?? "")}</p></div>
     <div class="to">
       <p class="cap">Alıcı</p>
+      ${o.company ? `<p class="company">${esc(o.company)}</p>` : ""}
       <p class="name">${esc(o.name)}</p>
       <p class="addr">${esc(o.address)}</p>
       <p class="city">${esc(o.city.toLocaleUpperCase("tr-TR"))}</p>
@@ -107,6 +142,7 @@ const LABEL_CSS = `
   .label .from { border-bottom: 1px solid #000; padding-bottom: 3mm; font-size: 8.5pt; }
   .label .to { display: grid; align-content: start; gap: 1.5mm; }
   .label .name { font-size: 16pt; font-weight: 700; }
+  .label .company { font-size: 12pt; font-weight: 700; }
   .label .addr { font-size: 12pt; line-height: 1.3; }
   .label .city { font-size: 15pt; font-weight: 700; }
   .label .tel { font-size: 12pt; }
@@ -117,16 +153,10 @@ const LABEL_CSS = `
   @media screen { body { background: #ddd; } .label { background: #fff; margin: 16px auto; box-shadow: 0 2px 8px rgba(0,0,0,.2); } }
 `;
 
-/** Siparişleri yeni sekmede yazdırılabilir sayfa olarak açar. */
-export function printOrders(orders: AdminOrder[], kind: "fis" | "etiket"): boolean {
-  if (orders.length === 0) return false;
-  const title = kind === "fis" ? "Sipariş fişleri" : "Kargo etiketleri";
-  const body = orders.map(kind === "fis" ? slip : label).join("");
+function openPrint(title: string, count: string, css: string, body: string): boolean {
   const html = `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>${title} · Eshki</title><style>${BASE_CSS}${kind === "fis" ? SLIP_CSS : LABEL_CSS}</style></head>
-    <body><div class="toolbar"><span>${orders.length} ${kind === "fis" ? "fiş" : "etiket"}${
-      kind === "etiket" ? " · 10 x 15 cm" : " · A4"
-    }</span><button onclick="window.print()">Yazdır</button></div>${body}
+    <title>${title} · Eshki</title><style>${BASE_CSS}${css}</style></head>
+    <body><div class="toolbar"><span>${count}</span><button onclick="window.print()">Yazdır</button></div>${body}
     <script>window.addEventListener('load',function(){setTimeout(function(){window.print()},300)})</script></body></html>`;
   const win = window.open("", "_blank");
   if (!win) return false;
@@ -134,4 +164,19 @@ export function printOrders(orders: AdminOrder[], kind: "fis" | "etiket"): boole
   win.document.write(html);
   win.document.close();
   return true;
+}
+
+/** Yönetici paneli: fiyatlı A4 fiş ya da kargo etiketi. */
+export function printOrders(orders: AdminOrder[], kind: "fis" | "etiket"): boolean {
+  if (orders.length === 0) return false;
+  if (kind === "fis") return openPrint("Sipariş fişleri", `${orders.length} fiş · A4`, SLIP_CSS, orders.map(slip).join(""));
+  return printJobs(orders, "etiket");
+}
+
+/** Depo ekranı: kargo etiketi (10x15) ya da fiyatsız paket fişi (A4). */
+export function printJobs(jobs: PrintJob[], kind: "etiket" | "paket"): boolean {
+  if (jobs.length === 0) return false;
+  return kind === "etiket"
+    ? openPrint("Kargo etiketleri", `${jobs.length} etiket · 10 x 15 cm`, LABEL_CSS, jobs.map(label).join(""))
+    : openPrint("Paket fişleri", `${jobs.length} paket fişi · A4`, SLIP_CSS, jobs.map(packSlip).join(""));
 }

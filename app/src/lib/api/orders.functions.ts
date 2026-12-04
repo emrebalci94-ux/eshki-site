@@ -50,6 +50,16 @@ export interface AdminOrder {
   trackingUrl: string;
   shippedAt: string;
   kdv: KdvRow[];
+  packedAt: string;
+  packedBy: string;
+  events: JobEvent[];
+}
+
+export interface JobEvent {
+  at: string;
+  actor: string;
+  action: string;
+  detail: string;
 }
 
 export type CargoCompany = "yurtici" | "aras" | "mng";
@@ -129,6 +139,12 @@ export interface AdminQuote {
   paidAt: string;
   testPayment: boolean;
   failedReason: string;
+  shipStatus: "" | "hazirlaniyor" | "kargoda";
+  cargoCompany: string;
+  trackingNo: string;
+  trackingUrl: string;
+  shippedAt: string;
+  packedBy: string;
 }
 
 export interface PublicQuote {
@@ -398,3 +414,68 @@ export function adminSaveProducts({
 }: Args<{ key: string; products: { sku: string; price: number; active: boolean; kdv: number }[] }>) {
   return panel<{ ok: boolean }>("saveProducts", data);
 }
+
+
+// ── Depo ekibi (panel yönetimi) ─────────────────────────────────────────
+
+export interface StaffUser {
+  id: number;
+  name: string;
+  active: boolean;
+  createdAt: string;
+  lastLogin: string;
+}
+
+export function adminListStaff({ data }: Args<{ key: string }>) {
+  return panel<{ ok: boolean; staff: StaffUser[] }>("listStaff", data);
+}
+
+export function adminAddStaff({ data }: Args<{ key: string; name: string; password: string }>) {
+  return panel<{ ok: boolean }>("addStaff", data);
+}
+
+export function adminUpdateStaff({ data }: Args<{ key: string; id: number; active?: boolean; password?: string }>) {
+  return panel<{ ok: boolean }>("updateStaff", data);
+}
+
+// ── Depo ekranı ─────────────────────────────────────────────────────────
+
+export interface DepoJob {
+  kind: "siparis" | "kurumsal";
+  ref: string;
+  createdAt: string;
+  status: OrderStatus;
+  name: string;
+  company: string;
+  phone: string;
+  city: string;
+  address: string;
+  note: string;
+  gift: boolean;
+  giftNote: string;
+  items: { name: string; qty: number }[];
+  packedAt: string;
+  packedBy: string;
+  cargoCompany: string;
+  trackingNo: string;
+  shippedAt: string;
+  testPayment: boolean;
+  events: JobEvent[];
+}
+
+function depo<T>(action: string, data: object) {
+  return post<T>("/api/depo.php", { action, ...data });
+}
+
+export const depoApi = {
+  login: (name: string, password: string) => depo<{ ok: true; token: string; name: string }>("login", { name, password }),
+  list: (token: string) =>
+    depo<{ ok: true; name: string; jobs: DepoJob[]; cargo: { id: CargoCompany; label: string }[] }>("list", { token }),
+  start: (token: string, ref: string) => depo<{ ok: true }>("start", { token, ref }),
+  pack: (token: string, ref: string) => depo<{ ok: true }>("pack", { token, ref }),
+  unpack: (token: string, ref: string) => depo<{ ok: true }>("unpack", { token, ref }),
+  ship: (token: string, ref: string, company: CargoCompany, trackingNo: string) =>
+    depo<{ ok: true; mailed: boolean }>("ship", { token, ref, company, trackingNo }),
+  printed: (token: string, refs: string[], kind: "etiket" | "paket") => depo<{ ok: true }>("printed", { token, refs, kind }),
+  logout: (token: string) => depo<{ ok: true }>("logout", { token }),
+};
