@@ -55,7 +55,12 @@ foreach ($items as $item) {
     $merged[$sku] = min(20, ($merged[$sku] ?? 0) + $qty);
 }
 
-$catalog = catalog();
+try {
+    $catalog = catalog();
+} catch (Throwable $e) {
+    error_log('eshki katalog: ' . $e->getMessage());
+    fail('ORDER_STORE_UNAVAILABLE', 503);
+}
 $lines = [];
 $basket = [];
 $subtotalKurus = 0;
@@ -65,7 +70,10 @@ foreach ($merged as $sku => $qty) {
         fail('UNKNOWN_ITEM');
     }
     $v = $catalog[$sku];
-    $unitKurus = (int) round(((float) $v['price']) * 100);
+    if (!$v['active']) {
+        json_out(['ok' => false, 'error' => 'SOLD_OUT', 'reason' => $v['name']], 409);
+    }
+    $unitKurus = $v['price_kurus'];
     $lines[] = [
         'sku' => $v['sku'],
         'name' => $v['name'],

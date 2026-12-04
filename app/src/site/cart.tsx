@@ -8,11 +8,27 @@ import {
   useState,
   type FormEvent,
   type ReactNode,
+  useSyncExternalStore,
 } from "react";
 
 import { ApiError, paymentStatus, publicSettings, startPayment } from "@/lib/api/orders.functions";
 import { CONTACT } from "./brand";
-import { findVariant, formatTL, gramsLabel } from "./catalog";
+import {
+  findVariant,
+  formatTL,
+  gramsLabel,
+  liveCatalogVersion,
+  refreshLiveCatalog,
+  subscribeLiveCatalog,
+} from "./catalog";
+
+/** Panelde değişen fiyat ve stok geldiğinde bileşeni yeniden çizer. */
+export function useLiveCatalog(): number {
+  useEffect(() => {
+    void refreshLiveCatalog();
+  }, []);
+  return useSyncExternalStore(subscribeLiveCatalog, liveCatalogVersion, () => 0);
+}
 
 interface CartLine {
   sku: string;
@@ -25,6 +41,7 @@ interface CartApi {
   subtotal: number;
   open: boolean;
   bump: number;
+  soldOut: string[];
   setOpen: (open: boolean) => void;
   add: (sku: string, qty?: number) => void;
   setQty: (sku: string, qty: number) => void;
@@ -40,6 +57,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [open, setOpen] = useState(false);
   const [bump, setBump] = useState(0);
+  const live = useLiveCatalog();
 
   useEffect(() => {
     try {
@@ -77,7 +95,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [lines, hydrated]);
 
   const add = useCallback((sku: string, qty = 1) => {
-    if (!findVariant(sku)) return;
+    const variant = findVariant(sku);
+    if (!variant || variant.soldOut) return;
     setLines((prev) => {
       const found = prev.find((l) => l.sku === sku);
       if (found) {
@@ -102,8 +121,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const api = useMemo<CartApi>(() => {
     const count = lines.reduce((sum, l) => sum + l.qty, 0);
     const subtotal = lines.reduce((sum, l) => sum + (findVariant(l.sku)?.price ?? 0) * l.qty, 0);
-    return { lines, count, subtotal, open, bump, setOpen, add, setQty, clear };
-  }, [lines, open, bump, add, setQty, clear]);
+    const soldOut = lines.filter((l) => findVariant(l.sku)?.soldOut).map((l) => l.sku);
+    return { lines, count, subtotal, soldOut, open, bump, setOpen, add, setQty, clear };
+    // live: fiyat/stok güncellenince toplamlar yeniden hesaplanır
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lines, open, bump, add, setQty, clear, live]);
 
   return <CartContext.Provider value={api}>{children}</CartContext.Provider>;
 }
@@ -357,6 +379,13 @@ export function CartDrawer() {
       setStep("odeme");
     } catch (error) {
       const code = error instanceof ApiError ? error.code : "";
+      if (code === "SOLD_OUT") {
+        // Ürün az önce tükenmiş: güncel stoğu çek, sepete dön.
+        await refreshLiveCatalog(true);
+        setServerError(null);
+        setStep("sepet");
+        return;
+      }
       const detail = error instanceof ApiError && error.reason ? ` (${error.reason})` : "";
       setServerError(
         (START_ERRORS[code] ??
@@ -441,7 +470,10 @@ export function CartDrawer() {
                       <img alt="" className="es-line__img" height={88} src={v.thumb} width={88} />
                       <div className="es-line__info">
                         <p className="es-line__name">{v.lineName}</p>
-                        <p className="es-line__meta">{gramsLabel(v.grams)}</p>
+                        <p className="es-line__meta">
+                          {gramsLabel(v.grams)}
+                          {v.soldOut ? <span className="es-line__soldout"> · Tükendi, lütfen sepetten çıkarın</span> : null}
+                        </p>
                         <div className="es-qty" role="group" aria-label={`${v.lineName} ${gramsLabel(v.grams)} adedi`}>
                           <button aria-label="Bir azalt" onClick={() => cart.setQty(line.sku, line.qty - 1)} type="button">
                             −
@@ -473,8 +505,13 @@ export function CartDrawer() {
               Fiyatlara KDV dahildir. Ödemenizi PayTR güvencesiyle kredi veya banka kartınızla yaparsınız.
             </p>
             {paymentReady ? (
-              <button className="es-checkout" onClick={() => setStep("bilgi")} type="button">
-                Siparişi tamamla
+              <button
+                className="es-checkout"
+                disabled={cart.soldOut.length > 0}
+                onClick={() => setStep("bilgi")}
+                type="button"
+              >
+                {cart.soldOut.length > 0 ? "Tükenen ürünü çıkarın" : "Siparişi tamamla"}
               </button>
             ) : (
               <p className="es-cart__hint">

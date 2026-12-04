@@ -70,6 +70,11 @@ try {
             } catch (Throwable $e) {
                 error_log('eshki siparis e-postasi: ' . $e->getMessage());
             }
+            try {
+                send_new_order_notice($oid);
+            } catch (Throwable $e) {
+                error_log('eshki yeni siparis bildirimi: ' . $e->getMessage());
+            }
         }
     } else {
         $reason = trim((string) ($_POST['failed_reason_code'] ?? '') . ' ' . (string) ($_POST['failed_reason_msg'] ?? ''));

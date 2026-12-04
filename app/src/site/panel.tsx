@@ -1,66 +1,40 @@
-import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import {
   adminListOrders,
   adminListRequests,
-  adminSetStatus,
   adminSetupPassword,
   type AdminOrder,
   type AdminRequest,
-  type OrderStatus,
-  type PaymentState,
 } from "@/lib/api/orders.functions";
-import { formatTL } from "./catalog";
-import { KurumsalTalepler } from "./panel-kurumsal";
 import { PanelAyarlar } from "./panel-ayarlar";
+import { KurumsalTalepler } from "./panel-kurumsal";
+import { PanelOzet } from "./panel-ozet";
+import { PanelSiparisler, type OrderFilter } from "./panel-siparisler";
+import { PanelUrunler } from "./panel-urunler";
+import { needsPreparing } from "./panel-utils";
 
-const STATUS: { id: OrderStatus; label: string }[] = [
-  { id: "yeni", label: "Yeni" },
-  { id: "arandi", label: "Hazırlanıyor" },
-  { id: "kargoda", label: "Kargoda" },
-  { id: "teslim", label: "Teslim edildi" },
-  { id: "iptal", label: "İptal" },
-];
-
-/** Ödeme sistemi tarafından konan durumlar: elle seçilmez, ayrı sekmelerde görünür. */
-const PAYMENT_TABS: { id: OrderStatus; label: string }[] = [
-  { id: "odeme_bekliyor", label: "Ödeme bekleyen" },
-  { id: "odeme_basarisiz", label: "Ödeme başarısız" },
-];
-
-const PAYMENT_LABEL: Record<PaymentState, string> = {
-  yok: "—",
-  bekliyor: "Bekliyor",
-  odendi: "Ödendi",
-  basarisiz: "Başarısız",
-  tutar_hatasi: "Tutar hatası",
-};
-
-function isPaymentStatus(status: OrderStatus): boolean {
-  return status === "odeme_bekliyor" || status === "odeme_basarisiz";
-}
+type Section = "ozet" | "siparis" | "kurumsal" | "urunler" | "ayarlar";
+const REFRESH_MS = 60000;
 
 const SESSION_KEY = "eshki-panel-key";
 type View = "giris" | "yukleniyor" | "ok" | "unset" | "denied" | "nodb";
-
-function formatDate(value: string): string {
-  const d = new Date(`${value.replace(" ", "T")}Z`);
-  if (Number.isNaN(d.getTime())) return value;
-  return d.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" });
-}
 
 export function AdminPanel() {
   const [key, setKey] = useState("");
   const [view, setView] = useState<View>("giris");
   const [orders, setOrders] = useState<AdminOrder[]>([]);
-  const [filter, setFilter] = useState<OrderStatus | "hepsi">("hepsi");
+  const [filter, setFilter] = useState<OrderFilter>("hazirlanacak");
   const [openCode, setOpenCode] = useState<string | null>(null);
   const [setupError, setSetupError] = useState<string | null>(null);
-  const [section, setSection] = useState<"siparis" | "kurumsal" | "ayarlar">("siparis");
+  const [section, setSection] = useState<Section>("ozet");
   const [requests, setRequests] = useState<AdminRequest[]>([]);
+  const [refreshedAt, setRefreshedAt] = useState<Date | null>(null);
+  const viewRef = useRef<View>("giris");
+  viewRef.current = view;
 
-  const load = useCallback(async (k: string) => {
-    setView("yukleniyor");
+  const load = useCallback(async (k: string, quiet = false) => {
+    if (!quiet) setView("yukleniyor");
     try {
       const res = await adminListOrders({ data: { key: k } });
       if (res.state === "ok") {
@@ -72,18 +46,40 @@ export function AdminPanel() {
           setRequests([]);
         }
         setView("ok");
+        setRefreshedAt(new Date());
         try {
           window.sessionStorage.setItem(SESSION_KEY, k);
         } catch {
           // ignore
         }
-      } else {
+      } else if (!quiet) {
         setView(res.state);
       }
     } catch {
-      setView("denied");
+      if (!quiet) setView("denied");
     }
   }, []);
+
+  // Panel açıkken siparişler dakikada bir sessizce yenilenir.
+  useEffect(() => {
+    if (view !== "ok" || !key) return undefined;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible" && viewRef.current === "ok") void load(key, true);
+    }, REFRESH_MS);
+    return () => window.clearInterval(id);
+  }, [view, key, load]);
+
+  const prepareCount = useMemo(() => orders.filter(needsPreparing).length, [orders]);
+
+  useEffect(() => {
+    document.title = prepareCount > 0 && view === "ok" ? `(${prepareCount}) Sipariş paneli | Eshki` : "Sipariş paneli | Eshki";
+  }, [prepareCount, view]);
+
+  function go(next: OrderFilter, code?: string) {
+    setFilter(next);
+    setOpenCode(code ?? null);
+    setSection("siparis");
+  }
 
   useEffect(() => {
     try {
@@ -102,28 +98,6 @@ export function AdminPanel() {
       })
       .catch(() => undefined);
   }, [load]);
-
-  const counts = useMemo(() => {
-    const map: Record<string, number> = { hepsi: 0 };
-    for (const o of orders) {
-      map[o.status] = (map[o.status] ?? 0) + 1;
-      if (!isPaymentStatus(o.status)) map.hepsi += 1;
-    }
-    return map;
-  }, [orders]);
-
-  // "Hepsi" yalnızca ödemesi tamamlanmış (ve eski) siparişleri gösterir.
-  const visible = filter === "hepsi" ? orders.filter((o) => !isPaymentStatus(o.status)) : orders.filter((o) => o.status === filter);
-
-  async function change(code: string, status: OrderStatus) {
-    setOrders((prev) => prev.map((o) => (o.code === code ? { ...o, status } : o)));
-    try {
-      const res = await adminSetStatus({ data: { key, code, status } });
-      if (!res.ok) void load(key);
-    } catch {
-      void load(key);
-    }
-  }
 
   function onLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -227,199 +201,68 @@ export function AdminPanel() {
     );
   }
 
+  const sections: { id: Section; label: string; badge?: number }[] = [
+    { id: "ozet", label: "Özet" },
+    { id: "siparis", label: "Siparişler", badge: prepareCount },
+    { id: "kurumsal", label: "Kurumsal", badge: requests.filter((r) => r.status === "yeni").length },
+    { id: "urunler", label: "Ürünler" },
+    { id: "ayarlar", label: "Ayarlar" },
+  ];
+
   return (
     <main className="es-panel">
       <header className="es-panel__head es-wrap">
-        <div>
+        <div className="es-panel__brand">
           <p className="es-wordmark">Eshki</p>
           <h1 className="es-sr">Panel</h1>
-          <div className="es-panel__switch">
-            <button aria-pressed={section === "siparis"} onClick={() => setSection("siparis")} type="button">
-              Siparişler<small>{orders.filter((o) => o.status === "yeni").length || ""}</small>
-            </button>
-            <button aria-pressed={section === "kurumsal"} onClick={() => setSection("kurumsal")} type="button">
-              Kurumsal talepler<small>{requests.filter((r) => r.status === "yeni").length || ""}</small>
-            </button>
-            <button aria-pressed={section === "ayarlar"} onClick={() => setSection("ayarlar")} type="button">
-              Ödeme ayarları
-            </button>
-          </div>
+          <p className="es-panel__muted">
+            {refreshedAt ? `Güncellendi ${refreshedAt.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}` : ""}
+          </p>
         </div>
         <div className="es-panel__actions">
-          <button className="es-panel__btn" onClick={() => void load(key)} type="button">
+          <button className="es-panel__btn" onClick={() => void load(key, true)} type="button">
             Yenile
           </button>
           <button className="es-panel__btn" onClick={logout} type="button">
             Çıkış
           </button>
         </div>
+        <nav aria-label="Panel bölümleri" className="es-panel__switch">
+          {sections.map((s) => (
+            <button aria-pressed={section === s.id} key={s.id} onClick={() => setSection(s.id)} type="button">
+              {s.label}
+              {s.badge ? <small>{s.badge}</small> : null}
+            </button>
+          ))}
+        </nav>
       </header>
-      {section === "ayarlar" ? (
-        <div className="es-wrap">
-          <PanelAyarlar panelKey={key} />
-        </div>
-      ) : section === "kurumsal" ? (
-        <div className="es-wrap">
+      <div className="es-wrap">
+        {section === "ozet" ? (
+          <PanelOzet onGo={go} orders={orders} />
+        ) : section === "siparis" ? (
+          <PanelSiparisler
+            filter={filter}
+            openCode={openCode}
+            orders={orders}
+            panelKey={key}
+            reload={() => void load(key, true)}
+            setFilter={setFilter}
+            setOpenCode={setOpenCode}
+            setOrders={setOrders}
+          />
+        ) : section === "kurumsal" ? (
           <KurumsalTalepler
             onChange={(code, status) => setRequests((prev) => prev.map((r) => (r.code === code ? { ...r, status } : r)))}
-            onReload={() => void load(key)}
+            onReload={() => void load(key, true)}
             panelKey={key}
             requests={requests}
           />
-        </div>
-      ) : (
-      <div className="es-wrap">
-        <div aria-label="Duruma göre filtrele" className="es-tabs es-panel__filters" role="radiogroup">
-          {[{ id: "hepsi" as const, label: "Hepsi" }, ...STATUS, ...PAYMENT_TABS].map((s) => (
-            <button
-              aria-checked={filter === s.id}
-              className="es-tab"
-              key={s.id}
-              onClick={() => setFilter(s.id)}
-              role="radio"
-              type="button"
-            >
-              {s.label}
-              <small>{counts[s.id] ?? 0}</small>
-            </button>
-          ))}
-        </div>
-        {visible.length === 0 ? (
-          <p className="es-panel__empty">Bu durumda sipariş yok. Yeni siparişler geldikçe burada listelenir.</p>
+        ) : section === "urunler" ? (
+          <PanelUrunler panelKey={key} />
         ) : (
-          <div className="es-panel__table">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Kod</th>
-                  <th scope="col">Tarih</th>
-                  <th scope="col">Müşteri</th>
-                  <th scope="col">Şehir</th>
-                  <th scope="col">Tutar</th>
-                  <th scope="col">Ödeme</th>
-                  <th scope="col">Durum</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((o) => (
-                  <Fragment key={o.code}>
-                    <tr data-status={o.status}>
-                      <td>
-                        <button
-                          aria-expanded={openCode === o.code}
-                          className="es-panel__code"
-                          onClick={() => setOpenCode(openCode === o.code ? null : o.code)}
-                          type="button"
-                        >
-                          {o.code}
-                        </button>
-                      </td>
-                      <td>{formatDate(o.createdAt)}</td>
-                      <td>
-                        {o.name}
-                        {o.gift ? <span className="es-panel__gift">Hediye</span> : null}
-                      </td>
-                      <td>{o.city}</td>
-                      <td className="es-num">{formatTL(o.total)}</td>
-                      <td>
-                        <span className="es-panel__pay" data-pay={o.payment}>
-                          {PAYMENT_LABEL[o.payment] ?? o.payment}
-                          {o.testPayment ? " (test)" : ""}
-                        </span>
-                      </td>
-                      <td>
-                        <label className="es-sr" htmlFor={`st-${o.code}`}>
-                          {o.code} durumu
-                        </label>
-                        {isPaymentStatus(o.status) ? (
-                          <span className="es-panel__muted" id={`st-${o.code}`}>
-                            {PAYMENT_TABS.find((t) => t.id === o.status)?.label}
-                          </span>
-                        ) : (
-                          <select
-                            className="es-panel__select"
-                            id={`st-${o.code}`}
-                            onChange={(e) => void change(o.code, e.target.value as OrderStatus)}
-                            value={o.status}
-                          >
-                            {STATUS.map((s) => (
-                              <option key={s.id} value={s.id}>
-                                {s.label}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                      </td>
-                    </tr>
-                    {openCode === o.code ? (
-                      <tr className="es-panel__detail">
-                        <td colSpan={7}>
-                          <dl className="es-meta">
-                            <dt>Telefon</dt>
-                            <dd>
-                              <a href={`tel:${o.phone.replace(/\s/g, "")}`}>{o.phone}</a>
-                            </dd>
-                            {o.email ? (
-                              <>
-                                <dt>E-posta</dt>
-                                <dd>{o.email}</dd>
-                              </>
-                            ) : null}
-                            <dt>Adres</dt>
-                            <dd>
-                              {o.address}, {o.city}
-                            </dd>
-                            <dt>Ürünler</dt>
-                            <dd>
-                              {o.items.map((it) => (
-                                <span className="es-panel__item" key={it.sku}>
-                                  {it.qty} × {it.name} ({formatTL(it.total)})
-                                </span>
-                              ))}
-                            </dd>
-                            {o.shipping > 0 ? (
-                              <>
-                                <dt>Kargo</dt>
-                                <dd>{formatTL(o.shipping)}</dd>
-                              </>
-                            ) : null}
-                            {o.payment !== "yok" ? (
-                              <>
-                                <dt>Ödeme</dt>
-                                <dd>
-                                  {PAYMENT_LABEL[o.payment]}
-                                  {o.paid !== null ? ` · karttan çekilen ${formatTL(o.paid)}` : ""}
-                                  {o.installment && o.installment > 1 ? ` · ${o.installment} taksit` : ""}
-                                  {o.testPayment ? " · test ödemesi" : ""}
-                                  {o.paidAt ? ` · ${formatDate(o.paidAt)}` : ""}
-                                  {o.failedReason ? ` · ${o.failedReason}` : ""}
-                                </dd>
-                              </>
-                            ) : null}
-                            {o.note ? (
-                              <>
-                                <dt>Not</dt>
-                                <dd>{o.note}</dd>
-                              </>
-                            ) : null}
-                            {o.gift ? (
-                              <>
-                                <dt>Hediye notu</dt>
-                                <dd>{o.giftNote || "Not eklenmedi"}</dd>
-                              </>
-                            ) : null}
-                          </dl>
-                        </td>
-                      </tr>
-                    ) : null}
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <PanelAyarlar panelKey={key} />
         )}
       </div>
-      )}
     </main>
   );
 }

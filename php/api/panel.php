@@ -43,7 +43,8 @@ switch ($action) {
             json_out(['state' => $state, 'orders' => []]);
         }
         $rows = $pdo->query('SELECT code, created_at, status, name, phone, email, city, address, note, gift, gift_note, items_json, subtotal_kurus, item_count,
-            payment_status, shipping_kurus, total_kurus, paid_kurus, payment_type, installment, failed_reason, test_payment, paid_at FROM orders ORDER BY id DESC LIMIT 500')->fetchAll();
+            payment_status, shipping_kurus, total_kurus, paid_kurus, payment_type, installment, failed_reason, test_payment, paid_at,
+            cargo_company, tracking_no, shipped_at FROM orders ORDER BY id DESC LIMIT 500')->fetchAll();
         $orders = [];
         foreach ($rows as $r) {
             $orders[] = [
@@ -70,6 +71,10 @@ switch ($action) {
                 'failedReason' => (string) ($r['failed_reason'] ?? ''),
                 'testPayment' => (int) $r['test_payment'] === 1,
                 'paidAt' => (string) ($r['paid_at'] ?? ''),
+                'cargoCompany' => (string) ($r['cargo_company'] ?? ''),
+                'trackingNo' => (string) ($r['tracking_no'] ?? ''),
+                'trackingUrl' => tracking_url((string) ($r['cargo_company'] ?? ''), (string) ($r['tracking_no'] ?? '')),
+                'shippedAt' => (string) ($r['shipped_at'] ?? ''),
             ];
         }
         json_out(['state' => 'ok', 'orders' => $orders]);
@@ -87,6 +92,7 @@ switch ($action) {
             'testMode' => $cfg['test_mode'],
             'shipping' => shipping_kurus() / 100,
             'callbackUrl' => 'https://eshki.com.tr/api/paytr-bildirim.php',
+            'notifyEmails' => implode(', ', notify_emails()),
         ]);
 
     case 'setSettings':
@@ -117,6 +123,84 @@ switch ($action) {
             fail('INVALID_SHIPPING');
         }
         setting_set('shipping_kurus', (string) (int) round($shipping * 100));
+        if (isset($data['notifyEmails'])) {
+            $raw = trim((string) $data['notifyEmails']);
+            $list = [];
+            foreach (preg_split('/[\s,;]+/', $raw) as $e) {
+                if ($e === '') {
+                    continue;
+                }
+                if (!filter_var($e, FILTER_VALIDATE_EMAIL) || count($list) >= 5) {
+                    fail('INVALID_NOTIFY');
+                }
+                $list[] = $e;
+            }
+            setting_set('notify_emails', implode(', ', $list));
+        }
+        json_out(['ok' => true]);
+
+    case 'shipOrder':
+        if (check_key($key) !== 'ok') {
+            json_out(['ok' => false]);
+        }
+        $code = is_string($data['code'] ?? null) ? substr($data['code'], 0, 40) : '';
+        $company = (string) ($data['company'] ?? '');
+        $trackingNo = trim((string) ($data['trackingNo'] ?? ''));
+        if (!isset(CARGO_COMPANIES[$company]) || !preg_match('/^[A-Za-z0-9\-]{4,40}$/', $trackingNo)) {
+            fail('INVALID');
+        }
+        $stmt = $pdo->prepare("UPDATE orders SET status = 'kargoda', cargo_company = ?, tracking_no = ?, shipped_at = datetime('now')
+            WHERE code = ? AND status NOT IN ('odeme_bekliyor', 'odeme_basarisiz')");
+        $stmt->execute([$company, $trackingNo, $code]);
+        if ($stmt->rowCount() === 0) {
+            fail('NOT_FOUND', 404);
+        }
+        $mailed = false;
+        if (!empty($data['notify'])) {
+            try {
+                $mailed = send_shipping_mail($code);
+            } catch (Throwable $e) {
+                error_log('eshki kargo e-postasi: ' . $e->getMessage());
+            }
+        }
+        json_out(['ok' => true, 'mailed' => $mailed, 'trackingUrl' => tracking_url($company, $trackingNo)]);
+
+    case 'listProducts':
+        if (check_key($key) !== 'ok') {
+            json_out(['ok' => false, 'products' => []]);
+        }
+        $out = [];
+        foreach ($pdo->query('SELECT sku, name, grams, price_kurus, active, updated_at FROM products ORDER BY sort, sku')->fetchAll() as $r) {
+            $out[] = [
+                'sku' => $r['sku'],
+                'name' => $r['name'],
+                'grams' => (int) $r['grams'],
+                'price' => ((int) $r['price_kurus']) / 100,
+                'active' => (int) $r['active'] === 1,
+                'updatedAt' => $r['updated_at'],
+            ];
+        }
+        json_out(['ok' => true, 'products' => $out]);
+
+    case 'saveProducts':
+        if (check_key($key) !== 'ok') {
+            json_out(['ok' => false]);
+        }
+        $list = $data['products'] ?? null;
+        if (!is_array($list) || count($list) < 1 || count($list) > 50) {
+            fail('INVALID');
+        }
+        $stmt = $pdo->prepare("UPDATE products SET price_kurus = ?, active = ?, updated_at = datetime('now') WHERE sku = ?");
+        $pdo->beginTransaction();
+        foreach ($list as $p) {
+            $price = $p['price'] ?? null;
+            if (!is_array($p) || !is_string($p['sku'] ?? null) || (!is_int($price) && !is_float($price)) || $price < 1 || $price > 100000) {
+                $pdo->rollBack();
+                fail('INVALID_PRICE');
+            }
+            $stmt->execute([(int) round($price * 100), !empty($p['active']) ? 1 : 0, $p['sku']]);
+        }
+        $pdo->commit();
         json_out(['ok' => true]);
 
     case 'setStatus':

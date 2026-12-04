@@ -47,6 +47,7 @@ export function PanelAyarlar({ panelKey }: { panelKey: string }) {
           merchantSalt: String(form.get("merchantSalt") ?? "").trim(),
           testMode,
           shipping: Math.round(shipping * 100) / 100,
+          notifyEmails: String(form.get("notifyEmails") ?? "").trim(),
         },
       });
       if (res.ok) {
@@ -63,7 +64,9 @@ export function PanelAyarlar({ panelKey }: { panelKey: string }) {
         text:
           code === "INVALID_MERCHANT_ID"
             ? "Mağaza numarası yalnızca rakamlardan oluşmalı."
-            : code.startsWith("INVALID_MERCHANT")
+            : code === "INVALID_NOTIFY"
+              ? "Bildirim adreslerini kontrol edin (en fazla 5 e-posta, virgülle ayırın)."
+              : code.startsWith("INVALID_MERCHANT")
               ? "Anahtar yalnızca harf ve rakam içermeli; PayTR panelinden kopyalayıp yapıştırın."
               : "Kaydedilemedi.",
       });
@@ -80,7 +83,7 @@ export function PanelAyarlar({ panelKey }: { panelKey: string }) {
 
   return (
     <form className="es-ayarlar" onSubmit={onSubmit}>
-      <h2 className="es-h3">PayTR ödeme ayarları</h2>
+      <h2 className="es-h3">Ödeme (PayTR)</h2>
       <p className="es-panel__msg">
         Durum: {ready ? (testMode ? "Hazır · test modunda (gerçek ödeme alınmaz)" : "Hazır · canlı ödeme açık") : "Eksik bilgi var, online ödeme kapalı"}
       </p>
@@ -105,13 +108,20 @@ export function PanelAyarlar({ panelKey }: { panelKey: string }) {
         <span>Test modu (gerçek ödeme alınmaz)</span>
       </label>
       <div className="es-field">
-        <label htmlFor="a-ship">Kargo ücreti, TL (0 = ücretsiz)</label>
-        <input defaultValue={String(settings.shipping).replace(".", ",")} id="a-ship" inputMode="decimal" name="shipping" type="text" />
-      </div>
-      <div className="es-field">
         <label htmlFor="a-cb">PayTR panelinde Bildirim URL olarak yazılacak adres</label>
         <input id="a-cb" readOnly type="text" value={settings.callbackUrl} />
       </div>
+      <h2 className="es-h3 es-ayarlar__h">Kargo</h2>
+      <div className="es-field">
+        <label htmlFor="a-ship">Kargo ücreti, TL (0 = ücretsiz)</label>
+        <input defaultValue={String(settings.shipping).replace(".", ",")} id="a-ship" inputMode="decimal" name="shipping" type="text" />
+      </div>
+      <h2 className="es-h3 es-ayarlar__h">Bildirimler</h2>
+      <div className="es-field">
+        <label htmlFor="a-notify">Yeni sipariş e-postası gidecek adresler (virgülle, en fazla 5)</label>
+        <input autoComplete="off" defaultValue={settings.notifyEmails} id="a-notify" inputMode="email" name="notifyEmails" type="text" />
+      </div>
+      <p className="es-panel__muted">Ödeme onaylanınca bu adreslere sipariş özeti gider. Telefonunuzdaki e-posta uygulamasında bildirimleri açık tutun.</p>
       {message ? (
         <p className={message.ok ? "es-panel__msg" : "es-field__err"} role="status">
           {message.text}

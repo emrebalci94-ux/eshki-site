@@ -62,7 +62,12 @@ function db(): PDO
         quantity TEXT NOT NULL, products TEXT, customizations TEXT,
         deadline TEXT, message TEXT, files_json TEXT NOT NULL DEFAULT '[]')");
     $pdo->exec('CREATE INDEX IF NOT EXISTS corporate_requests_status_idx ON corporate_requests (status)');
+    $pdo->exec("CREATE TABLE IF NOT EXISTS products (
+        sku TEXT PRIMARY KEY, name TEXT NOT NULL, grams INTEGER NOT NULL,
+        price_kurus INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')))");
     migrate_orders($pdo);
+    seed_products($pdo);
     return $pdo;
 }
 
@@ -87,6 +92,9 @@ function migrate_orders(PDO $pdo): void
         'paid_at' => 'TEXT',
         'contract_accepted_at' => 'TEXT',
         'customer_ip' => 'TEXT',
+        'cargo_company' => 'TEXT',
+        'tracking_no' => 'TEXT',
+        'shipped_at' => 'TEXT',
     ];
     foreach ($add as $name => $type) {
         if (!isset($have[$name])) {
@@ -217,15 +225,38 @@ function make_code(string $prefix): string
     return $prefix . '-' . gmdate('ymd') . '-' . str_pad($rand, 5, '0', STR_PAD_LEFT);
 }
 
-/** @return array<string,array{sku:string,name:string,grams:int,price:float}> */
+/**
+ * Ürünler veritabanında tutulur (fiyat ve stok panelden değişir). İlk kurulumda ve
+ * _catalog.json'a yeni bir ürün eklendiğinde eksik satırlar oradan eklenir; mevcut
+ * fiyatlara dokunulmaz.
+ */
+function seed_products(PDO $pdo): void
+{
+    $list = json_decode((string) @file_get_contents(__DIR__ . '/_catalog.json'), true);
+    if (!is_array($list)) {
+        return;
+    }
+    $stmt = $pdo->prepare('INSERT OR IGNORE INTO products (sku, name, grams, price_kurus, active, sort) VALUES (?, ?, ?, ?, 1, ?)');
+    foreach (array_values($list) as $i => $v) {
+        $stmt->execute([(string) $v['sku'], (string) $v['name'], (int) $v['grams'], (int) round(((float) $v['price']) * 100), $i]);
+    }
+}
+
+/** @return array<string,array{sku:string,name:string,grams:int,price:float,price_kurus:int,active:bool}> */
 function catalog(): array
 {
     static $items = null;
     if ($items === null) {
-        $list = json_decode((string) file_get_contents(__DIR__ . '/_catalog.json'), true);
         $items = [];
-        foreach ((array) $list as $v) {
-            $items[$v['sku']] = $v;
+        foreach (db()->query('SELECT sku, name, grams, price_kurus, active FROM products ORDER BY sort, sku')->fetchAll() as $r) {
+            $items[$r['sku']] = [
+                'sku' => (string) $r['sku'],
+                'name' => (string) $r['name'],
+                'grams' => (int) $r['grams'],
+                'price_kurus' => (int) $r['price_kurus'],
+                'price' => ((int) $r['price_kurus']) / 100,
+                'active' => (int) $r['active'] === 1,
+            ];
         }
     }
     return $items;
@@ -291,7 +322,7 @@ function json_list(?string $value): array
 
 // ── Sipariş onayı e-postası ────────────────────────────────────────────
 // Mesafeli Sözleşmeler Yönetmeliği gereği sözleşme metni, ödeme onayından sonra
-// kalıcı veri saklayıcısıyla (e-posta) alıcıya iletilir. Bir kopyası mağazaya da gider.
+// kalıcı veri saklayıcısıyla (e-posta) alıcıya iletilir. Mağazaya ayrıca kısa bir "yeni sipariş" bildirimi gider.
 
 function legal_texts(): array
 {
@@ -373,7 +404,6 @@ function send_order_mail(string $oid): void
     $headers = [
         'From: =?UTF-8?B?' . base64_encode('Eshki') . '?= <' . $shop . '>',
         'Reply-To: ' . $shop,
-        'Bcc: ' . $shop,
         'MIME-Version: 1.0',
         'Content-Type: text/plain; charset=UTF-8',
         'Content-Transfer-Encoding: base64',
@@ -382,4 +412,117 @@ function send_order_mail(string $oid): void
     if (!$ok) {
         error_log('eshki siparis e-postasi gonderilemedi: ' . $o['code']);
     }
+}
+
+
+/** Düz metin e-posta gönderir (UTF-8, base64). */
+function send_plain_mail(string $to, string $subject, string $body, string $replyTo = ''): bool
+{
+    $legal = legal_texts();
+    $shop = (string) (($legal['seller'] ?? [])['eposta'] ?? 'info@eshki.com.tr');
+    $headers = [
+        'From: =?UTF-8?B?' . base64_encode('Eshki') . '?= <' . $shop . '>',
+        'Reply-To: ' . ($replyTo !== '' ? $replyTo : $shop),
+        'MIME-Version: 1.0',
+        'Content-Type: text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding: base64',
+    ];
+    return @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', chunk_split(base64_encode($body)), implode("\r\n", $headers), '-f' . $shop);
+}
+
+/** Yeni sipariş bildiriminin gideceği adresler (panel → Ayarlar). */
+function notify_emails(): array
+{
+    $raw = (string) setting_get('notify_emails', 'info@eshki.com.tr');
+    $out = [];
+    foreach (preg_split('/[\s,;]+/', $raw) as $e) {
+        if ($e !== '' && filter_var($e, FILTER_VALIDATE_EMAIL)) {
+            $out[] = $e;
+        }
+    }
+    return array_values(array_unique($out));
+}
+
+/** Ödeme onaylanınca mağazaya giden kısa bildirim. */
+function send_new_order_notice(string $oid): void
+{
+    $stmt = db()->prepare('SELECT * FROM orders WHERE merchant_oid = ?');
+    $stmt->execute([$oid]);
+    $o = $stmt->fetch();
+    $to = notify_emails();
+    if (!$o || count($to) === 0) {
+        return;
+    }
+    $lines = [];
+    $lines[] = 'Yeni sipariş geldi' . ((int) $o['test_payment'] === 1 ? ' (TEST ÖDEMESİ)' : '') . '.';
+    $lines[] = '';
+    $lines[] = 'Sipariş: ' . $o['code'];
+    $lines[] = 'Toplam: ' . tl((int) $o['total_kurus']);
+    $lines[] = '';
+    foreach (json_list((string) $o['items_json']) as $it) {
+        $lines[] = sprintf('%d x %s', (int) $it['qty'], (string) $it['name']);
+    }
+    $lines[] = '';
+    $lines[] = 'Müşteri: ' . $o['name'] . ' · ' . $o['phone'] . ' · ' . $o['email'];
+    $lines[] = 'Adres: ' . $o['address'] . ', ' . $o['city'];
+    if ((int) $o['gift'] === 1) {
+        $lines[] = 'HEDİYE PAKETİ' . ((string) $o['gift_note'] !== '' ? ' · Not: ' . $o['gift_note'] : '');
+    }
+    if ((string) $o['note'] !== '') {
+        $lines[] = 'Müşteri notu: ' . $o['note'];
+    }
+    $lines[] = '';
+    $lines[] = 'Panel: https://eshki.com.tr/panel/';
+    $subject = 'Yeni sipariş ' . $o['code'] . ' · ' . tl((int) $o['total_kurus']) . ((int) $o['test_payment'] === 1 ? ' (test)' : '');
+    $ok = send_plain_mail(implode(', ', $to), $subject, implode("\r\n", $lines), (string) $o['email']);
+    if (!$ok) {
+        error_log('eshki yeni siparis bildirimi gonderilemedi: ' . $o['code']);
+    }
+}
+
+/** Kargo firmaları ve takip sayfaları. {no} takip numarasıyla değişir. */
+const CARGO_COMPANIES = [
+    'yurtici' => ['name' => 'Yurtiçi Kargo', 'url' => 'https://www.yurticikargo.com/tr/online-servisler/gonderi-sorgula?code={no}'],
+    'aras' => ['name' => 'Aras Kargo', 'url' => 'https://kargotakip.araskargo.com.tr/mainpage.aspx?code={no}'],
+    'mng' => ['name' => 'MNG Kargo (DHL eCommerce)', 'url' => 'https://www.dhlecommerce.com.tr/gonderitakip'],
+];
+
+function tracking_url(string $company, string $no): string
+{
+    $c = CARGO_COMPANIES[$company] ?? null;
+    return $c ? str_replace('{no}', rawurlencode($no), $c['url']) : '';
+}
+
+/** Sipariş kargoya verilince müşteriye giden e-posta. */
+function send_shipping_mail(string $code): bool
+{
+    $stmt = db()->prepare('SELECT * FROM orders WHERE code = ?');
+    $stmt->execute([$code]);
+    $o = $stmt->fetch();
+    if (!$o || !filter_var((string) $o['email'], FILTER_VALIDATE_EMAIL)) {
+        return false;
+    }
+    $company = (string) $o['cargo_company'];
+    $no = (string) $o['tracking_no'];
+    $legal = legal_texts();
+    $seller = (array) ($legal['seller'] ?? []);
+    $lines = [];
+    $lines[] = 'Merhaba ' . $o['name'] . ',';
+    $lines[] = '';
+    $lines[] = $o['code'] . ' numaralı Eshki siparişiniz kargoya verildi.';
+    $lines[] = '';
+    $lines[] = 'Kargo firması: ' . (CARGO_COMPANIES[$company]['name'] ?? $company);
+    $lines[] = 'Takip numarası: ' . $no;
+    $url = tracking_url($company, $no);
+    if ($url !== '') {
+        $lines[] = 'Kargonuzu buradan izleyebilirsiniz: ' . $url;
+    }
+    $lines[] = '';
+    $lines[] = 'Teslimat adresi: ' . $o['address'] . ', ' . $o['city'];
+    $lines[] = '';
+    $lines[] = 'Paketi teslim alırken lütfen kontrol edin; hasarlı ise kargo görevlisine tutanak tutturun ve bize haber verin.';
+    $lines[] = '';
+    $lines[] = 'Afiyet olsun,';
+    $lines[] = 'Eshki · ' . ($seller['telefon'] ?? '') . ' · ' . ($seller['eposta'] ?? '');
+    return send_plain_mail((string) $o['email'], 'Eshki siparişiniz kargoda: ' . $o['code'], implode("\r\n", $lines));
 }

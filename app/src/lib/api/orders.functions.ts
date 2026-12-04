@@ -37,7 +37,19 @@ export interface AdminOrder {
   failedReason: string;
   testPayment: boolean;
   paidAt: string;
+  cargoCompany: CargoCompany | "";
+  trackingNo: string;
+  trackingUrl: string;
+  shippedAt: string;
 }
+
+export type CargoCompany = "yurtici" | "aras" | "mng";
+
+export const CARGO_COMPANIES: { id: CargoCompany; label: string }[] = [
+  { id: "yurtici", label: "Yurtiçi Kargo" },
+  { id: "aras", label: "Aras Kargo" },
+  { id: "mng", label: "MNG Kargo (DHL eCommerce)" },
+];
 
 export type PanelState = "ok" | "unset" | "denied" | "nodb";
 
@@ -125,6 +137,16 @@ export function paymentStatus(code: string, statusToken: string) {
   });
 }
 
+export interface LiveProduct {
+  sku: string;
+  price: number;
+  active: boolean;
+}
+
+export function liveProducts() {
+  return request<{ ok: boolean; products: LiveProduct[] }>("/api/urunler.php", { cache: "no-store" });
+}
+
 export function publicSettings() {
   return request<{ shipping: number; paymentReady: boolean }>("/api/ayarlar.php", { cache: "no-store" });
 }
@@ -167,6 +189,7 @@ export interface PanelSettings {
   testMode: boolean;
   shipping: number;
   callbackUrl: string;
+  notifyEmails: string;
 }
 
 export function adminGetSettings({ data }: Args<{ key: string }>) {
@@ -175,6 +198,39 @@ export function adminGetSettings({ data }: Args<{ key: string }>) {
 
 export function adminSetSettings({
   data,
-}: Args<{ key: string; merchantId: string; merchantKey: string; merchantSalt: string; testMode: boolean; shipping: number }>) {
+}: Args<{
+  key: string;
+  merchantId: string;
+  merchantKey: string;
+  merchantSalt: string;
+  testMode: boolean;
+  shipping: number;
+  notifyEmails: string;
+}>) {
   return panel<{ ok: boolean }>("setSettings", data);
+}
+
+export function adminShipOrder({
+  data,
+}: Args<{ key: string; code: string; company: CargoCompany; trackingNo: string; notify: boolean }>) {
+  return panel<{ ok: boolean; mailed: boolean; trackingUrl: string }>("shipOrder", data);
+}
+
+export interface AdminProduct {
+  sku: string;
+  name: string;
+  grams: number;
+  price: number;
+  active: boolean;
+  updatedAt: string;
+}
+
+export function adminListProducts({ data }: Args<{ key: string }>) {
+  return panel<{ ok: boolean; products: AdminProduct[] }>("listProducts", data);
+}
+
+export function adminSaveProducts({
+  data,
+}: Args<{ key: string; products: { sku: string; price: number; active: boolean }[] }>) {
+  return panel<{ ok: boolean }>("saveProducts", data);
 }

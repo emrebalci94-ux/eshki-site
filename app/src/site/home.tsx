@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { ScrollScrub, type ScrollScrubScene } from "@/components/scroll-scrub/scroll-scrub";
 import { scrollScrubScenes, scrollScrubTheme } from "@/scroll-scrub-scenes";
 import { CONTACT } from "./brand";
-import { CartDrawer, CartProvider, useCart } from "./cart";
+import { CartDrawer, CartProvider, useCart, useLiveCatalog } from "./cart";
 import {
   ALL_VARIANTS,
   AVG_NAR_G,
@@ -235,8 +235,15 @@ function Price({ value }: { value: number }) {
   );
 }
 
-function AddButton({ sku }: { sku: string }) {
+function AddButton({ sku, soldOut }: { sku: string; soldOut?: boolean }) {
   const cart = useCart();
+  if (soldOut) {
+    return (
+      <button className="es-add" disabled type="button">
+        <span>Tükendi</span>
+      </button>
+    );
+  }
   return (
     <button className="es-add" onClick={() => cart.add(sku)} type="button">
       <span>Sepete ekle</span>
@@ -248,6 +255,7 @@ function AddButton({ sku }: { sku: string }) {
 }
 
 function NarSise() {
+  useLiveCatalog();
   const line = LINES[0];
   const [variant, setSku] = useVariant(line, 1);
   const largest = Math.max(...line.variants.map((v) => v.grams));
@@ -286,7 +294,7 @@ function NarSise() {
               type="button"
             >
               {gramsLabel(v.grams)}
-              {v.note ? <small>{v.note}</small> : null}
+              {v.soldOut ? <small>Tükendi</small> : v.note ? <small>{v.note}</small> : null}
             </button>
           ))}
         </div>
@@ -301,7 +309,7 @@ function NarSise() {
           <dd>{STORAGE_NOTE}</dd>
         </dl>
         <Price value={variant.price} />
-        <AddButton sku={variant.sku} />
+        <AddButton sku={variant.sku} soldOut={variant.soldOut} />
       </div>
     </article>
   );
@@ -310,6 +318,7 @@ function NarSise() {
 const KLASIK_SPOTS: Record<string, number> = { "KLS-330": 33, "KLS-685": 49, "KLS-1300": 68 };
 
 function KlasikSise() {
+  useLiveCatalog();
   const line = LINES[1];
   const [variant, setSku] = useVariant(line, 1);
   const stageStyle = { "--es-x": `${KLASIK_SPOTS[variant.sku] ?? 50}%` } as CSSProperties;
@@ -360,7 +369,7 @@ function KlasikSise() {
             <dd>{STORAGE_NOTE}</dd>
           </dl>
           <Price value={variant.price} />
-          <AddButton sku={variant.sku} />
+          <AddButton sku={variant.sku} soldOut={variant.soldOut} />
         </div>
       </div>
     </article>

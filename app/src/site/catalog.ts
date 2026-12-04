@@ -5,6 +5,8 @@ export interface Variant {
   grams: number;
   price: number;
   note?: string;
+  /** Panelden "tükendi" yapılan ürün; sepete eklenemez. */
+  soldOut?: boolean;
 }
 
 export interface ProductLine {
@@ -94,4 +96,52 @@ export function narCount(grams: number): number {
 
 export function gramsLabel(grams: number): string {
   return `${intFmt.format(grams)} g`;
+}
+
+// ── Canlı fiyat ve stok ─────────────────────────────────────────────────
+// Sayfadaki fiyatlar derleme anındaki listedir. Açılışta /api/urunler.php okunur;
+// panelde değişen fiyat ve "tükendi" bilgisi buradaki varyantların üzerine yazılır.
+
+let liveVersion = 0;
+let liveRequested = false;
+const liveListeners = new Set<() => void>();
+
+function applyLive(products: { sku: string; price: number; active: boolean }[]) {
+  for (const p of products) {
+    for (const line of LINES) {
+      const v = line.variants.find((x) => x.sku === p.sku);
+      if (v && typeof p.price === "number" && p.price > 0) {
+        v.price = p.price;
+        v.soldOut = !p.active;
+      }
+    }
+    const flat = ALL_VARIANTS.find((x) => x.sku === p.sku);
+    if (flat && typeof p.price === "number" && p.price > 0) {
+      flat.price = p.price;
+      flat.soldOut = !p.active;
+    }
+  }
+  liveVersion += 1;
+  for (const fn of liveListeners) fn();
+}
+
+/** Güncel fiyat ve stoğu sunucudan okur (sayfa başına bir kez; force ile yeniden). */
+export function refreshLiveCatalog(force = false): Promise<void> {
+  if (typeof window === "undefined" || (liveRequested && !force)) return Promise.resolve();
+  liveRequested = true;
+  return fetch("/api/urunler.php", { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((json: { ok?: boolean; products?: { sku: string; price: number; active: boolean }[] } | null) => {
+      if (json?.ok && Array.isArray(json.products)) applyLive(json.products);
+    })
+    .catch(() => undefined);
+}
+
+export function subscribeLiveCatalog(fn: () => void): () => void {
+  liveListeners.add(fn);
+  return () => liveListeners.delete(fn);
+}
+
+export function liveCatalogVersion(): number {
+  return liveVersion;
 }
