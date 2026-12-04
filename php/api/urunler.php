@@ -6,7 +6,7 @@ require __DIR__ . '/_lib.php';
 try {
     $out = [];
     foreach (catalog() as $v) {
-        $out[] = ['sku' => $v['sku'], 'price' => $v['price'], 'active' => $v['active']];
+        $out[] = ['sku' => $v['sku'], 'price' => $v['price'], 'active' => $v['active'], 'kdv' => $v['kdv']];
     }
     try {
         maybe_daily_digest();

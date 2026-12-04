@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 
 import {
   adminGetSettings,
@@ -10,7 +10,7 @@ import {
   type QuoteLine,
   type QuoteStatus,
 } from "@/lib/api/orders.functions";
-import { ALL_VARIANTS, formatTL, KDV_RATE } from "./catalog";
+import { ALL_VARIANTS, DEFAULT_KDV, formatTL } from "./catalog";
 import { KISISEL_SECENEKLERI } from "./kurumsal-options";
 import { formatDate } from "./panel-utils";
 
@@ -31,9 +31,23 @@ function dayLabel(ymd: string): string {
   return Number.isNaN(d.getTime()) ? ymd : d.toLocaleDateString("tr-TR", { dateStyle: "long" });
 }
 
+const KDV_CHOICES = [1, 10, 20, 0];
+/** Ürün dışı kalemler (kutu, kart, tasarım) genel oranda. */
+const OTHER_KDV = 20;
+
+function variantOf(sku: string) {
+  return ALL_VARIANTS.find((x) => x.sku === sku);
+}
+
+/** Raf fiyatından KDV hariç birim fiyat. */
 function netOf(sku: string): number {
-  const v = ALL_VARIANTS.find((x) => x.sku === sku);
-  return v ? Math.round((v.price / (1 + KDV_RATE)) * 100) / 100 : 0;
+  const v = variantOf(sku);
+  return v ? Math.round((v.price / (1 + v.kdv / 100)) * 100) / 100 : 0;
+}
+
+function kdvOfName(name: string): number {
+  const v = ALL_VARIANTS.find((x) => name.includes(x.lineName) && name.includes(x.grams.toLocaleString("tr-TR")));
+  return v ? v.kdv : name.toLocaleLowerCase("tr-TR").includes("nar ekşisi") ? DEFAULT_KDV : OTHER_KDV;
 }
 
 /** Talepteki adet aralığından başlangıç adedi. */
@@ -46,10 +60,12 @@ function suggestLines(r: AdminRequest): QuoteLine[] {
   const qty = startQty(r.quantity);
   const lines: QuoteLine[] = [];
   if (r.products.includes("Nar Şişe") || r.products.length === 0 || r.products.includes("Henüz karar vermedim")) {
-    lines.push({ name: "Eshki Nar Şişe 380 g", qty, unit: netOf("NAR-380") });
+    lines.push({ name: "Eshki Nar Şişe 380 g", qty, unit: netOf("NAR-380"), kdv: variantOf("NAR-380")?.kdv ?? DEFAULT_KDV });
   }
-  if (r.products.includes("Klasik Şişe")) lines.push({ name: "Eshki Klasik Şişe 685 g", qty, unit: netOf("KLS-685") });
-  for (const c of r.customizations) lines.push({ name: c, qty, unit: 0 });
+  if (r.products.includes("Klasik Şişe")) {
+    lines.push({ name: "Eshki Klasik Şişe 685 g", qty, unit: netOf("KLS-685"), kdv: variantOf("KLS-685")?.kdv ?? DEFAULT_KDV });
+  }
+  for (const c of r.customizations) lines.push({ name: c, qty, unit: 0, kdv: OTHER_KDV });
   return lines;
 }
 
@@ -67,18 +83,18 @@ function num(text: string): number {
 }
 
 interface Draft {
-  lines: { name: string; qty: string; unit: string }[];
-  kdvRate: string;
+  lines: { name: string; qty: string; unit: string; kdv: string }[];
   shipping: string;
+  shippingKdv: string;
   validUntil: string;
   note: string;
 }
 
-function toDraft(q: AdminQuote | null, r: AdminRequest, kdv: number): Draft {
+function toDraft(q: AdminQuote | null, r: AdminRequest, kargoKdv: number): Draft {
   const lines = q ? q.lines : suggestLines(r);
   return {
-    lines: lines.map((l) => ({ name: l.name, qty: String(l.qty), unit: l.unit.toFixed(2).replace(".", ",") })),
-    kdvRate: String(q ? q.kdvRate : kdv),
+    lines: lines.map((l) => ({ name: l.name, qty: String(l.qty), unit: l.unit.toFixed(2).replace(".", ","), kdv: String(l.kdv) })),
+    shippingKdv: String(q ? q.shippingKdv : kargoKdv),
     shipping: (q ? q.shipping : 0).toFixed(2).replace(".", ","),
     validUntil: q ? q.validUntil : addDays(15),
     note:
@@ -107,8 +123,8 @@ function QuoteEditor({
   useEffect(() => {
     let alive = true;
     adminGetSettings({ data: { key: panelKey } })
-      .then((s) => alive && setDraft(toDraft(quote, r, s.ok ? s.kurumsalKdv : 10)))
-      .catch(() => alive && setDraft(toDraft(quote, r, 10)));
+      .then((s) => alive && setDraft(toDraft(quote, r, s.ok ? s.kargoKdv : 20)))
+      .catch(() => alive && setDraft(toDraft(quote, r, 20)));
     return () => {
       alive = false;
     };
@@ -119,18 +135,28 @@ function QuoteEditor({
     if (!draft) return null;
     let net = 0;
     let bad = false;
+    const byRate = new Map<number, number>();
+    const add = (rate: number, kurus: number) => byRate.set(rate, (byRate.get(rate) ?? 0) + kurus);
     for (const l of draft.lines) {
       const q = Number.parseInt(l.qty, 10);
       const u = num(l.unit);
-      if (!l.name.trim() || !(q > 0) || !(u >= 0)) bad = true;
-      else net += Math.round(u * 100) * q;
+      const k = Number.parseInt(l.kdv, 10);
+      if (!l.name.trim() || !(q > 0) || !(u >= 0) || !(k >= 0)) bad = true;
+      else {
+        net += Math.round(u * 100) * q;
+        add(k, Math.round(u * 100) * q);
+      }
     }
     const ship = num(draft.shipping);
-    const rate = Number.parseInt(draft.kdvRate, 10);
-    if (!(ship >= 0) || !(rate >= 0 && rate <= 30) || draft.lines.length === 0) bad = true;
-    net += Math.round((ship >= 0 ? ship : 0) * 100);
-    const kdv = Math.round((net * (rate >= 0 ? rate : 0)) / 100);
-    return { bad, net: net / 100, kdv: kdv / 100, total: (net + kdv) / 100 };
+    const shipKdv = Number.parseInt(draft.shippingKdv, 10);
+    if (!(ship >= 0) || !(shipKdv >= 0 && shipKdv <= 30) || draft.lines.length === 0) bad = true;
+    if (ship > 0) {
+      net += Math.round(ship * 100);
+      add(shipKdv, Math.round(ship * 100));
+    }
+    const rows = [...byRate.entries()].sort((a, b) => a[0] - b[0]).map(([rate, base]) => ({ rate, kdv: Math.round((base * rate) / 100) / 100 }));
+    const kdv = rows.reduce((t, r) => t + Math.round(r.kdv * 100), 0);
+    return { bad, net: net / 100, rows, total: (net + kdv) / 100 };
   }, [draft]);
 
   if (!draft || !totals) return <p className="es-panel__empty">Teklif hazırlanıyor…</p>;
@@ -152,9 +178,15 @@ function QuoteEditor({
           key: panelKey,
           code: r.code,
           id: quote?.id,
-          lines: draft.lines.map((l) => ({ name: l.name.trim(), qty: Number.parseInt(l.qty, 10), unit: Math.round(num(l.unit) * 100) / 100 })),
-          kdvRate: Number.parseInt(draft.kdvRate, 10),
+          lines: draft.lines.map((l) => ({
+            name: l.name.trim(),
+            qty: Number.parseInt(l.qty, 10),
+            unit: Math.round(num(l.unit) * 100) / 100,
+            kdv: Number.parseInt(l.kdv, 10),
+          })),
+          kdvRate: OTHER_KDV,
           shipping: Math.round(num(draft.shipping) * 100) / 100,
+          shippingKdv: Number.parseInt(draft.shippingKdv, 10),
           validUntil: draft.validUntil,
           note: draft.note.trim(),
         },
@@ -186,6 +218,7 @@ function QuoteEditor({
           <span>Kalem</span>
           <span>Adet</span>
           <span>Birim (KDV hariç)</span>
+          <span>KDV</span>
           <span>Tutar</span>
           <span />
         </div>
@@ -194,9 +227,25 @@ function QuoteEditor({
           const u = num(l.unit);
           return (
             <div className="es-teklif-ed__row" key={i}>
-              <input aria-label="Kalem" list="teklif-urunler" onChange={(e) => setLine(i, { name: e.target.value })} value={l.name} />
+              <input
+                aria-label="Kalem"
+                list="teklif-urunler"
+                onChange={(e) => {
+                  const name = e.target.value;
+                  const v = ALL_VARIANTS.find((x) => `Eshki ${x.lineName} ${x.grams.toLocaleString("tr-TR")} g` === name);
+                  setLine(i, v ? { name, kdv: String(v.kdv), unit: netOf(v.sku).toFixed(2).replace(".", ",") } : { name, kdv: String(kdvOfName(name)) });
+                }}
+                value={l.name}
+              />
               <input aria-label="Adet" inputMode="numeric" onChange={(e) => setLine(i, { qty: e.target.value })} value={l.qty} />
               <input aria-label="Birim fiyat" inputMode="decimal" onChange={(e) => setLine(i, { unit: e.target.value })} value={l.unit} />
+              <select aria-label="KDV oranı" className="es-panel__select" onChange={(e) => setLine(i, { kdv: e.target.value })} value={l.kdv}>
+                {KDV_CHOICES.map((k) => (
+                  <option key={k} value={String(k)}>
+                    %{k}
+                  </option>
+                ))}
+              </select>
               <span className="es-num">{q > 0 && u >= 0 ? formatTL(q * u) : "—"}</span>
               <button
                 aria-label="Satırı sil"
@@ -211,7 +260,9 @@ function QuoteEditor({
         })}
         <button
           className="es-panel__btn"
-          onClick={() => setDraft((d) => (d ? { ...d, lines: [...d.lines, { name: "", qty: d.lines[0]?.qty ?? "1", unit: "0,00" }] } : d))}
+          onClick={() =>
+            setDraft((d) => (d ? { ...d, lines: [...d.lines, { name: "", qty: d.lines[0]?.qty ?? "1", unit: "0,00", kdv: String(OTHER_KDV) }] } : d))
+          }
           type="button"
         >
           + Satır ekle
@@ -223,8 +274,14 @@ function QuoteEditor({
           <input id={`tk-ship-${r.code}`} inputMode="decimal" onChange={(e) => setDraft({ ...draft, shipping: e.target.value })} value={draft.shipping} />
         </div>
         <div className="es-field">
-          <label htmlFor={`tk-kdv-${r.code}`}>KDV %</label>
-          <input id={`tk-kdv-${r.code}`} inputMode="numeric" onChange={(e) => setDraft({ ...draft, kdvRate: e.target.value })} value={draft.kdvRate} />
+          <label htmlFor={`tk-kdv-${r.code}`}>Kargo KDV %</label>
+          <select className="es-panel__select" id={`tk-kdv-${r.code}`} onChange={(e) => setDraft({ ...draft, shippingKdv: e.target.value })} value={draft.shippingKdv}>
+            {KDV_CHOICES.map((k) => (
+              <option key={k} value={String(k)}>
+                %{k}
+              </option>
+            ))}
+          </select>
         </div>
         <div className="es-field">
           <label htmlFor={`tk-valid-${r.code}`}>Geçerlilik</label>
@@ -236,10 +293,14 @@ function QuoteEditor({
         <textarea id={`tk-note-${r.code}`} onChange={(e) => setDraft({ ...draft, note: e.target.value })} rows={3} value={draft.note} />
       </div>
       <dl className="es-teklif-ed__sum">
-        <dt>Ara toplam</dt>
+        <dt>Ara toplam (KDV hariç)</dt>
         <dd>{formatTL(totals.net)}</dd>
-        <dt>KDV</dt>
-        <dd>{formatTL(totals.kdv)}</dd>
+        {totals.rows.map((row) => (
+          <Fragment key={row.rate}>
+            <dt>KDV %{row.rate}</dt>
+            <dd>{formatTL(row.kdv)}</dd>
+          </Fragment>
+        ))}
         <dt>Genel toplam</dt>
         <dd>
           <strong>{formatTL(totals.total)}</strong>

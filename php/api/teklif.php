@@ -22,9 +22,11 @@ function public_quote(array $q): array
         'company' => $r ? $r['company'] : '',
         'contactName' => $r ? $r['contact_name'] : '',
         'email' => $r ? $r['email'] : '',
-        'lines' => array_map(function ($l) {
-            return ['name' => $l['name'], 'qty' => (int) $l['qty'], 'unit' => ((int) $l['unitKurus']) / 100];
+        'lines' => array_map(function ($l) use ($q) {
+            return ['name' => $l['name'], 'qty' => (int) $l['qty'], 'unit' => ((int) $l['unitKurus']) / 100, 'kdv' => (int) ($l['kdv'] ?? $q['kdv_rate'])];
         }, json_list((string) $q['lines_json'])),
+        'kdvBreakdown' => quote_kdv_breakdown($q),
+        'shippingKdv' => $q['shipping_kdv'] !== null ? (int) $q['shipping_kdv'] : (int) $q['kdv_rate'],
         'shipping' => ((int) $q['shipping_kurus']) / 100,
         'kdvRate' => (int) $q['kdv_rate'],
         'subtotal' => ((int) $q['subtotal_kurus']) / 100,

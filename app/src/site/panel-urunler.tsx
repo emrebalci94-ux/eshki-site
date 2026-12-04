@@ -48,7 +48,7 @@ export function PanelUrunler({ panelKey }: { panelKey: string }) {
 
   const dirty = rows.some((r) => {
     const s = saved.find((x) => x.sku === r.sku);
-    return !s || s.active !== r.active || parsePrice(r.priceText) !== s.price;
+    return !s || s.active !== r.active || s.kdv !== r.kdv || parsePrice(r.priceText) !== s.price;
   });
   const invalid = rows.some((r) => parsePrice(r.priceText) === null);
 
@@ -60,7 +60,7 @@ export function PanelUrunler({ panelKey }: { panelKey: string }) {
       const res = await adminSaveProducts({
         data: {
           key: panelKey,
-          products: rows.map((r) => ({ sku: r.sku, price: parsePrice(r.priceText) ?? r.price, active: r.active })),
+          products: rows.map((r) => ({ sku: r.sku, price: parsePrice(r.priceText) ?? r.price, active: r.active, kdv: r.kdv })),
         },
       });
       if (!res.ok) throw new Error("fail");
@@ -81,8 +81,9 @@ export function PanelUrunler({ panelKey }: { panelKey: string }) {
   return (
     <div className="es-urunler">
       <p className="es-panel__msg">
-        Fiyatlar KDV dahil, sitede görünen fiyattır. Ödeme her zaman buradaki fiyattan alınır. "Tükendi" yapılan ürün sitede
-        görünmeye devam eder ama sepete eklenemez.
+        Fiyatlar KDV dahil, sitede görünen fiyattır; ödeme her zaman buradaki fiyattan alınır. KDV oranı faturadaki ayrım ve
+        kurumsal tekliflerdeki KDV hariç fiyat için kullanılır (nar ekşisi %1). "Tükendi" yapılan ürün sitede görünmeye devam eder
+        ama sepete eklenemez.
       </p>
       <div className="es-panel__table">
         <table className="es-urunler__table">
@@ -90,6 +91,7 @@ export function PanelUrunler({ panelKey }: { panelKey: string }) {
             <tr>
               <th scope="col">Ürün</th>
               <th scope="col">Fiyat (TL, KDV dahil)</th>
+              <th scope="col">KDV</th>
               <th scope="col">Stok</th>
               <th scope="col">Son değişiklik</th>
             </tr>
@@ -119,6 +121,29 @@ export function PanelUrunler({ panelKey }: { panelKey: string }) {
                     />
                     {s && !bad && parsePrice(r.priceText) !== s.price ? (
                       <span className="es-panel__muted"> eski: {formatTL(s.price)}</span>
+                    ) : null}
+                  </td>
+                  <td data-label="KDV">
+                    <label className="es-sr" htmlFor={`kdv-${r.sku}`}>
+                      {r.name} KDV oranı
+                    </label>
+                    <select
+                      className="es-panel__select"
+                      id={`kdv-${r.sku}`}
+                      onChange={(e) => update(r.sku, { kdv: Number(e.target.value) })}
+                      value={r.kdv}
+                    >
+                      {[1, 10, 20, 0].map((k) => (
+                        <option key={k} value={k}>
+                          %{k}
+                        </option>
+                      ))}
+                    </select>
+                    {!bad ? (
+                      <span className="es-panel__muted">
+                        {" "}
+                        hariç {formatTL((parsePrice(r.priceText) ?? 0) / (1 + r.kdv / 100))}
+                      </span>
                     ) : null}
                   </td>
                   <td data-label="Stok">

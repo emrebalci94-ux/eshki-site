@@ -27,15 +27,18 @@ function slip(o: AdminOrder): string {
   const priced = !o.gift;
   const rows = o.items
     .map(
-      (it) => `<tr><td>${it.qty}</td><td>${esc(it.name)}</td>${
+      (it) => `<tr><td>${it.qty}</td><td>${esc(it.name)}${priced && typeof it.kdv === "number" ? ` <span class="muted">(KDV %${it.kdv})</span>` : ""}</td>${
         priced ? `<td class="r">${formatTL(it.unit)}</td><td class="r">${formatTL(it.total)}</td>` : ""
       }</tr>`,
     )
     .join("");
   const totals = priced
     ? `<tr class="sum"><td colspan="3">Ara toplam (KDV dahil)</td><td class="r">${formatTL(o.subtotal)}</td></tr>
-       ${o.shipping > 0 ? `<tr class="sum"><td colspan="3">Kargo</td><td class="r">${formatTL(o.shipping)}</td></tr>` : ""}
-       <tr class="sum total"><td colspan="3">Toplam</td><td class="r">${formatTL(o.total)}</td></tr>`
+       ${o.shipping > 0 ? `<tr class="sum"><td colspan="3">Kargo (KDV dahil)</td><td class="r">${formatTL(o.shipping)}</td></tr>` : ""}
+       <tr class="sum total"><td colspan="3">Toplam</td><td class="r">${formatTL(o.total)}</td></tr>
+       ${o.kdv
+         .map((k) => `<tr class="sum kdv"><td colspan="3">İçindeki KDV %${k.rate} (matrah ${formatTL(k.base)})</td><td class="r">${formatTL(k.kdv)}</td></tr>`)
+         .join("")}`
     : "";
   return `<section class="page slip">
     <header>
@@ -70,6 +73,7 @@ const SLIP_CSS = `
   .slip .r { text-align: right; }
   .slip .sum td { border-bottom: 0; }
   .slip .total td { font-weight: 700; border-top: 2px solid #111; }
+  .slip .kdv td { color: #555; font-size: 10pt; padding-top: 2px; padding-bottom: 2px; }
   .slip .note { margin-top: 18px; padding: 12px; border: 1px solid #ddd; }
   .slip footer { margin-top: 28px; font-size: 10pt; }
   @media screen { body { background: #ddd; } .slip { max-width: 210mm; margin: 16px auto; padding: 14mm 16mm; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.2); } }

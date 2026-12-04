@@ -16,10 +16,12 @@ function panel_quote(array $q): array
         'sentAt' => (string) ($q['sent_at'] ?? ''),
         'viewedAt' => (string) ($q['viewed_at'] ?? ''),
         'validUntil' => $q['valid_until'],
-        'lines' => array_map(function ($l) {
-            return ['name' => $l['name'], 'qty' => (int) $l['qty'], 'unit' => ((int) $l['unitKurus']) / 100];
+        'lines' => array_map(function ($l) use ($q) {
+            return ['name' => $l['name'], 'qty' => (int) $l['qty'], 'unit' => ((int) $l['unitKurus']) / 100, 'kdv' => (int) ($l['kdv'] ?? $q['kdv_rate'])];
         }, json_list((string) $q['lines_json'])),
         'kdvRate' => (int) $q['kdv_rate'],
+        'shippingKdv' => $q['shipping_kdv'] !== null ? (int) $q['shipping_kdv'] : (int) $q['kdv_rate'],
+        'kdvBreakdown' => quote_kdv_breakdown($q),
         'shipping' => ((int) $q['shipping_kurus']) / 100,
         'note' => (string) ($q['note'] ?? ''),
         'subtotal' => ((int) $q['subtotal_kurus']) / 100,
@@ -77,7 +79,7 @@ switch ($action) {
         }
         $rows = $pdo->query('SELECT code, created_at, status, name, phone, email, city, address, note, gift, gift_note, items_json, subtotal_kurus, item_count,
             payment_status, shipping_kurus, total_kurus, paid_kurus, payment_type, installment, failed_reason, test_payment, paid_at,
-            cargo_company, tracking_no, shipped_at FROM orders ORDER BY id DESC LIMIT 500')->fetchAll();
+            cargo_company, tracking_no, shipped_at, shipping_kdv_rate FROM orders ORDER BY id DESC LIMIT 500')->fetchAll();
         $orders = [];
         foreach ($rows as $r) {
             $orders[] = [
@@ -108,6 +110,9 @@ switch ($action) {
                 'trackingNo' => (string) ($r['tracking_no'] ?? ''),
                 'trackingUrl' => tracking_url((string) ($r['cargo_company'] ?? ''), (string) ($r['tracking_no'] ?? '')),
                 'shippedAt' => (string) ($r['shipped_at'] ?? ''),
+                'kdv' => array_map(function ($rate, $mk) {
+                    return ['rate' => $rate, 'base' => $mk[0] / 100, 'kdv' => $mk[1] / 100];
+                }, array_keys($b = order_kdv_breakdown($r)), array_values($b)),
             ];
         }
         json_out(['state' => 'ok', 'orders' => $orders]);
@@ -128,6 +133,7 @@ switch ($action) {
             'notifyEmails' => implode(', ', notify_emails()),
             'bank' => bank_info(),
             'kurumsalKdv' => kurumsal_kdv_rate(),
+            'kargoKdv' => shipping_kdv_rate(),
             'bannerText' => (string) setting_get('banner_text', ''),
             'bannerUntil' => (string) setting_get('banner_until', ''),
         ]);
@@ -190,6 +196,13 @@ switch ($action) {
             }
             setting_set('kurumsal_kdv', (string) $k);
         }
+        if (isset($data['kargoKdv'])) {
+            $k = $data['kargoKdv'];
+            if (!is_int($k) || $k < 0 || $k > 30) {
+                fail('INVALID_KDV');
+            }
+            setting_set('kargo_kdv', (string) $k);
+        }
         if (isset($data['bannerText'])) {
             $until = (string) ($data['bannerUntil'] ?? '');
             if ($until !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $until)) {
@@ -231,8 +244,9 @@ switch ($action) {
             json_out(['ok' => false, 'products' => []]);
         }
         $out = [];
-        foreach ($pdo->query('SELECT sku, name, grams, price_kurus, active, updated_at FROM products ORDER BY sort, sku')->fetchAll() as $r) {
+        foreach ($pdo->query('SELECT sku, name, grams, price_kurus, active, kdv_rate, updated_at FROM products ORDER BY sort, sku')->fetchAll() as $r) {
             $out[] = [
+                'kdv' => (int) $r['kdv_rate'],
                 'sku' => $r['sku'],
                 'name' => $r['name'],
                 'grams' => (int) $r['grams'],
@@ -251,7 +265,7 @@ switch ($action) {
         if (!is_array($list) || count($list) < 1 || count($list) > 50) {
             fail('INVALID');
         }
-        $stmt = $pdo->prepare("UPDATE products SET price_kurus = ?, active = ?, updated_at = datetime('now') WHERE sku = ?");
+        $stmt = $pdo->prepare("UPDATE products SET price_kurus = ?, active = ?, kdv_rate = ?, updated_at = datetime('now') WHERE sku = ?");
         $pdo->beginTransaction();
         foreach ($list as $p) {
             $price = $p['price'] ?? null;
@@ -259,7 +273,12 @@ switch ($action) {
                 $pdo->rollBack();
                 fail('INVALID_PRICE');
             }
-            $stmt->execute([(int) round($price * 100), !empty($p['active']) ? 1 : 0, $p['sku']]);
+            $kdv = $p['kdv'] ?? 1;
+            if (!is_int($kdv) || !in_array($kdv, [0, 1, 10, 20], true)) {
+                $pdo->rollBack();
+                fail('INVALID_KDV');
+            }
+            $stmt->execute([(int) round($price * 100), !empty($p['active']) ? 1 : 0, $kdv, $p['sku']]);
         }
         $pdo->commit();
         json_out(['ok' => true]);
@@ -358,28 +377,29 @@ switch ($action) {
         if (!request_by_code($code)) {
             fail('NOT_FOUND', 404);
         }
-        $kdvRate = $data['kdvRate'] ?? null;
+        $kdvRate = $data['kdvRate'] ?? 20;
+        $shippingKdv = $data['shippingKdv'] ?? shipping_kdv_rate();
         $shipping = $data['shipping'] ?? 0;
         $validUntil = (string) ($data['validUntil'] ?? '');
-        if (!is_int($kdvRate) || $kdvRate < 0 || $kdvRate > 30 || (!is_int($shipping) && !is_float($shipping)) || $shipping < 0 || $shipping > 100000
+        if (!is_int($kdvRate) || $kdvRate < 0 || $kdvRate > 30 || !is_int($shippingKdv) || $shippingKdv < 0 || $shippingKdv > 30 || (!is_int($shipping) && !is_float($shipping)) || $shipping < 0 || $shipping > 100000
             || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $validUntil)) {
             fail('INVALID');
         }
         $note = str_field($data, 'note', 0, 2000);
-        $t = quote_totals((array) ($data['lines'] ?? []), $kdvRate, (int) round($shipping * 100));
+        $t = quote_totals((array) ($data['lines'] ?? []), $kdvRate, (int) round($shipping * 100), $shippingKdv);
         $id = (int) ($data['id'] ?? 0);
         if ($id > 0) {
-            $stmt = $pdo->prepare("UPDATE quotes SET lines_json = ?, kdv_rate = ?, shipping_kurus = ?, note = ?, valid_until = ?, subtotal_kurus = ?, kdv_kurus = ?, total_kurus = ?, updated_at = datetime('now')
+            $stmt = $pdo->prepare("UPDATE quotes SET lines_json = ?, kdv_rate = ?, shipping_kurus = ?, shipping_kdv = ?, note = ?, valid_until = ?, subtotal_kurus = ?, kdv_kurus = ?, total_kurus = ?, updated_at = datetime('now')
                 WHERE id = ? AND request_code = ? AND status IN ('taslak', 'gonderildi')");
-            $stmt->execute([json_encode($t['lines'], JSON_UNESCAPED_UNICODE), $kdvRate, (int) round($shipping * 100), $note, $validUntil, $t['subtotal'], $t['kdv'], $t['total'], $id, $code]);
+            $stmt->execute([json_encode($t['lines'], JSON_UNESCAPED_UNICODE), $kdvRate, (int) round($shipping * 100), $shippingKdv, $note, $validUntil, $t['subtotal'], $t['kdv'], $t['total'], $id, $code]);
             if ($stmt->rowCount() === 0) {
                 fail('LOCKED', 409);
             }
         } else {
-            $stmt = $pdo->prepare('INSERT INTO quotes (quote_no, request_code, token, valid_until, lines_json, kdv_rate, shipping_kurus, note, subtotal_kurus, kdv_kurus, total_kurus) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+            $stmt = $pdo->prepare('INSERT INTO quotes (quote_no, request_code, token, valid_until, lines_json, kdv_rate, shipping_kurus, shipping_kdv, note, subtotal_kurus, kdv_kurus, total_kurus) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
             for ($i = 0; $i < 3; $i++) {
                 try {
-                    $stmt->execute([make_code('TKL'), $code, bin2hex(random_bytes(16)), $validUntil, json_encode($t['lines'], JSON_UNESCAPED_UNICODE), $kdvRate, (int) round($shipping * 100), $note, $t['subtotal'], $t['kdv'], $t['total']]);
+                    $stmt->execute([make_code('TKL'), $code, bin2hex(random_bytes(16)), $validUntil, json_encode($t['lines'], JSON_UNESCAPED_UNICODE), $kdvRate, (int) round($shipping * 100), $shippingKdv, $note, $t['subtotal'], $t['kdv'], $t['total']]);
                     break;
                 } catch (PDOException $e) {
                     if ($i === 2) {

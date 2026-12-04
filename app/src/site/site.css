@@ -2724,7 +2724,7 @@ html {
 .es-teklif .es-detay__print a.es-panel__btn { text-decoration: none; color: var(--es-ink); }
 .es-teklif-ed { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--es-line); background: color-mix(in srgb, var(--es-kuyu) 55%, transparent); }
 .es-teklif-ed__lines { display: grid; gap: 8px; justify-items: start; }
-.es-teklif-ed__head, .es-teklif-ed__row { display: grid; grid-template-columns: minmax(0, 1fr) 80px 130px 120px 40px; gap: 8px; align-items: center; width: 100%; }
+.es-teklif-ed__head, .es-teklif-ed__row { display: grid; grid-template-columns: minmax(0, 1fr) 70px 120px 74px 110px 36px; gap: 8px; align-items: center; width: 100%; }
 .es-teklif-ed__head { color: var(--es-muted); font-size: 0.8rem; }
 .es-teklif-ed__row input { width: 100%; box-sizing: border-box; min-width: 0; }
 .es-teklif-ed__row .es-num { text-align: right; }

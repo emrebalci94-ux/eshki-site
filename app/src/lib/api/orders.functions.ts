@@ -11,6 +11,14 @@ export interface OrderLine {
   qty: number;
   unit: number;
   total: number;
+  /** KDV oranı (%); eski siparişlerde yok */
+  kdv?: number;
+}
+
+export interface KdvRow {
+  rate: number;
+  base: number;
+  kdv: number;
 }
 
 export interface AdminOrder {
@@ -41,6 +49,7 @@ export interface AdminOrder {
   trackingNo: string;
   trackingUrl: string;
   shippedAt: string;
+  kdv: KdvRow[];
 }
 
 export type CargoCompany = "yurtici" | "aras" | "mng";
@@ -81,6 +90,8 @@ export interface QuoteLine {
   qty: number;
   /** KDV hariç birim fiyat, TL */
   unit: number;
+  /** KDV oranı (%) */
+  kdv: number;
 }
 
 export interface QuoteBilling {
@@ -103,6 +114,8 @@ export interface AdminQuote {
   validUntil: string;
   lines: QuoteLine[];
   kdvRate: number;
+  shippingKdv: number;
+  kdvBreakdown: KdvRow[];
   shipping: number;
   note: string;
   subtotal: number;
@@ -131,6 +144,8 @@ export interface PublicQuote {
   lines: QuoteLine[];
   shipping: number;
   kdvRate: number;
+  shippingKdv: number;
+  kdvBreakdown: KdvRow[];
   subtotal: number;
   kdv: number;
   total: number;
@@ -239,6 +254,7 @@ export interface LiveProduct {
   sku: string;
   price: number;
   active: boolean;
+  kdv: number;
 }
 
 export function liveProducts() {
@@ -295,6 +311,7 @@ export function adminSaveQuote({
   lines: QuoteLine[];
   kdvRate: number;
   shipping: number;
+  shippingKdv: number;
   validUntil: string;
   note: string;
 }>) {
@@ -328,6 +345,7 @@ export interface PanelSettings {
   notifyEmails: string;
   bank: { bank: string; holder: string; iban: string };
   kurumsalKdv: number;
+  kargoKdv: number;
   bannerText: string;
   bannerUntil: string;
 }
@@ -348,6 +366,7 @@ export function adminSetSettings({
   notifyEmails: string;
   bank?: { bank: string; holder: string; iban: string };
   kurumsalKdv?: number;
+  kargoKdv?: number;
   bannerText?: string;
   bannerUntil?: string;
 }>) {
@@ -366,6 +385,7 @@ export interface AdminProduct {
   grams: number;
   price: number;
   active: boolean;
+  kdv: number;
   updatedAt: string;
 }
 
@@ -375,6 +395,6 @@ export function adminListProducts({ data }: Args<{ key: string }>) {
 
 export function adminSaveProducts({
   data,
-}: Args<{ key: string; products: { sku: string; price: number; active: boolean }[] }>) {
+}: Args<{ key: string; products: { sku: string; price: number; active: boolean; kdv: number }[] }>) {
   return panel<{ ok: boolean }>("saveProducts", data);
 }

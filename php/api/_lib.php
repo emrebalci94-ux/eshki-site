@@ -82,6 +82,13 @@ function db(): PDO
         payment_method TEXT, payment_status TEXT NOT NULL DEFAULT 'yok',
         paid_kurus INTEGER, paid_at TEXT, test_payment INTEGER NOT NULL DEFAULT 0, failed_reason TEXT)");
     $pdo->exec('CREATE INDEX IF NOT EXISTS quotes_request_idx ON quotes (request_code)');
+    $qcols = [];
+    foreach ($pdo->query('PRAGMA table_info(quotes)')->fetchAll() as $col) {
+        $qcols[$col['name']] = true;
+    }
+    if (!isset($qcols['shipping_kdv'])) {
+        $pdo->exec('ALTER TABLE quotes ADD COLUMN shipping_kdv INTEGER');
+    }
     $pdo->exec("CREATE TABLE IF NOT EXISTS quote_payments (
         merchant_oid TEXT PRIMARY KEY, quote_id INTEGER NOT NULL, total_kurus INTEGER NOT NULL,
         created_at TEXT NOT NULL DEFAULT (datetime('now')), status TEXT NOT NULL DEFAULT 'bekliyor')");
@@ -92,6 +99,14 @@ function db(): PDO
     }
     if (!isset($have['follow_up'])) {
         $pdo->exec('ALTER TABLE corporate_requests ADD COLUMN follow_up TEXT');
+    }
+    $have = [];
+    foreach ($pdo->query('PRAGMA table_info(products)')->fetchAll() as $col) {
+        $have[$col['name']] = true;
+    }
+    if (!isset($have['kdv_rate'])) {
+        // Nar ekşisi: GTİP 20/21. fasıl → (I) sayılı liste, %1.
+        $pdo->exec('ALTER TABLE products ADD COLUMN kdv_rate INTEGER NOT NULL DEFAULT 1');
     }
     seed_products($pdo);
     return $pdo;
@@ -121,6 +136,7 @@ function migrate_orders(PDO $pdo): void
         'cargo_company' => 'TEXT',
         'tracking_no' => 'TEXT',
         'shipped_at' => 'TEXT',
+        'shipping_kdv_rate' => 'INTEGER',
     ];
     foreach ($add as $name => $type) {
         if (!isset($have[$name])) {
@@ -166,6 +182,43 @@ function paytr_config(): array
 function shipping_kurus(): int
 {
     return max(0, (int) setting_get('shipping_kurus', '0'));
+}
+
+/** Kargo ücretinin KDV oranı (kargo ayrı hizmet olarak, varsayılan %20). */
+function shipping_kdv_rate(): int
+{
+    return max(0, min(30, (int) setting_get('kargo_kdv', '20')));
+}
+
+/** KDV dahil tutarın içindeki KDV (kuruş). */
+function kdv_in(int $grossKurus, int $rate): int
+{
+    return $rate > 0 ? $grossKurus - (int) round($grossKurus * 100 / (100 + $rate)) : 0;
+}
+
+/**
+ * Bir siparişin KDV dökümü: oran => [matrah, kdv] (kuruş). Fiyatlar KDV dahildir.
+ * @return array<int,array{0:int,1:int}>
+ */
+function order_kdv_breakdown(array $o): array
+{
+    $by = [];
+    foreach (json_list((string) $o['items_json']) as $it) {
+        $rate = isset($it['kdv']) ? (int) $it['kdv'] : 10; // eski siparişler %10 ile hesaplanmıştı
+        $gross = (int) round(((float) $it['total']) * 100);
+        $by[$rate] = ($by[$rate] ?? 0) + $gross;
+    }
+    if ((int) $o['shipping_kurus'] > 0) {
+        $rate = $o['shipping_kdv_rate'] !== null ? (int) $o['shipping_kdv_rate'] : 20;
+        $by[$rate] = ($by[$rate] ?? 0) + (int) $o['shipping_kurus'];
+    }
+    ksort($by);
+    $out = [];
+    foreach ($by as $rate => $gross) {
+        $k = kdv_in($gross, $rate);
+        $out[$rate] = [$gross - $k, $k];
+    }
+    return $out;
 }
 
 /** Ziyaretçinin gerçek IP adresi (Plesk'te nginx önde, Apache arkada çalışır). */
@@ -268,13 +321,13 @@ function seed_products(PDO $pdo): void
     }
 }
 
-/** @return array<string,array{sku:string,name:string,grams:int,price:float,price_kurus:int,active:bool}> */
+/** @return array<string,array{sku:string,name:string,grams:int,price:float,price_kurus:int,active:bool,kdv:int}> */
 function catalog(): array
 {
     static $items = null;
     if ($items === null) {
         $items = [];
-        foreach (db()->query('SELECT sku, name, grams, price_kurus, active FROM products ORDER BY sort, sku')->fetchAll() as $r) {
+        foreach (db()->query('SELECT sku, name, grams, price_kurus, active, kdv_rate FROM products ORDER BY sort, sku')->fetchAll() as $r) {
             $items[$r['sku']] = [
                 'sku' => (string) $r['sku'],
                 'name' => (string) $r['name'],
@@ -282,6 +335,7 @@ function catalog(): array
                 'price_kurus' => (int) $r['price_kurus'],
                 'price' => ((int) $r['price_kurus']) / 100,
                 'active' => (int) $r['active'] === 1,
+                'kdv' => (int) $r['kdv_rate'],
             ];
         }
     }
@@ -394,9 +448,12 @@ function send_order_mail(string $oid): void
     }
     $lines[] = 'Ara toplam: ' . tl((int) $o['subtotal_kurus']) . ' (KDV dahil)';
     if ((int) $o['shipping_kurus'] > 0) {
-        $lines[] = 'Kargo: ' . tl((int) $o['shipping_kurus']);
+        $lines[] = 'Kargo: ' . tl((int) $o['shipping_kurus']) . ' (KDV dahil)';
     }
     $lines[] = 'Toplam: ' . tl((int) $o['total_kurus']);
+    foreach (order_kdv_breakdown($o) as $rate => $mk) {
+        $lines[] = '  İçindeki KDV %' . $rate . ': ' . tl($mk[1]) . ' (matrah ' . tl($mk[0]) . ')';
+    }
     if ($o['paid_kurus'] !== null && (int) $o['paid_kurus'] !== (int) $o['total_kurus']) {
         $lines[] = 'Kartınızdan çekilen (taksit farkı dahil): ' . tl((int) $o['paid_kurus']);
     }
@@ -655,10 +712,11 @@ function bank_info(): array
  * Satırları doğrular, toplamları kuruş olarak hesaplar.
  * @return array{lines:array,subtotal:int,kdv:int,total:int}
  */
-function quote_totals(array $rawLines, int $kdvRate, int $shippingKurus): array
+function quote_totals(array $rawLines, int $kdvRate, int $shippingKurus, int $shippingKdv = 20): array
 {
     $lines = [];
     $net = 0;
+    $kdvBy = [];
     foreach ($rawLines as $l) {
         if (!is_array($l)) {
             fail('INVALID_LINE');
@@ -666,20 +724,49 @@ function quote_totals(array $rawLines, int $kdvRate, int $shippingKurus): array
         $name = trim((string) ($l['name'] ?? ''));
         $qty = $l['qty'] ?? null;
         $unit = $l['unit'] ?? null;
+        $rate = $l['kdv'] ?? $kdvRate;
         if ($name === '' || mb_strlen($name, 'UTF-8') > 160 || !is_int($qty) || $qty < 1 || $qty > 100000
-            || (!is_int($unit) && !is_float($unit)) || $unit < 0 || $unit > 1000000) {
+            || (!is_int($unit) && !is_float($unit)) || $unit < 0 || $unit > 1000000 || !is_int($rate) || $rate < 0 || $rate > 30) {
             fail('INVALID_LINE');
         }
         $unitKurus = (int) round($unit * 100);
-        $lines[] = ['name' => $name, 'qty' => $qty, 'unitKurus' => $unitKurus];
-        $net += $unitKurus * $qty;
+        $lines[] = ['name' => $name, 'qty' => $qty, 'unitKurus' => $unitKurus, 'kdv' => $rate];
+        $lineNet = $unitKurus * $qty;
+        $net += $lineNet;
+        $kdvBy[$rate] = ($kdvBy[$rate] ?? 0) + $lineNet;
     }
     if (count($lines) === 0 || count($lines) > 30) {
         fail('INVALID_LINE');
     }
-    $net += $shippingKurus;
-    $kdv = (int) round($net * $kdvRate / 100);
+    if ($shippingKurus > 0) {
+        $net += $shippingKurus;
+        $kdvBy[$shippingKdv] = ($kdvBy[$shippingKdv] ?? 0) + $shippingKurus;
+    }
+    $kdv = 0;
+    foreach ($kdvBy as $rate => $base) {
+        $kdv += (int) round($base * $rate / 100);
+    }
     return ['lines' => $lines, 'subtotal' => $net, 'kdv' => $kdv, 'total' => $net + $kdv];
+}
+
+/** Teklif KDV dökümü: [{rate, base, kdv}] (TL). */
+function quote_kdv_breakdown(array $q): array
+{
+    $by = [];
+    foreach (json_list((string) $q['lines_json']) as $l) {
+        $rate = (int) ($l['kdv'] ?? $q['kdv_rate']);
+        $by[$rate] = ($by[$rate] ?? 0) + (int) $l['unitKurus'] * (int) $l['qty'];
+    }
+    if ((int) $q['shipping_kurus'] > 0) {
+        $rate = $q['shipping_kdv'] !== null ? (int) $q['shipping_kdv'] : (int) $q['kdv_rate'];
+        $by[$rate] = ($by[$rate] ?? 0) + (int) $q['shipping_kurus'];
+    }
+    ksort($by);
+    $out = [];
+    foreach ($by as $rate => $base) {
+        $out[] = ['rate' => $rate, 'base' => $base / 100, 'kdv' => ((int) round($base * $rate / 100)) / 100];
+    }
+    return $out;
 }
 
 function quote_url(string $token): string

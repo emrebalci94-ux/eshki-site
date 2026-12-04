@@ -7,6 +7,8 @@ export interface Variant {
   note?: string;
   /** Panelden "tükendi" yapılan ürün; sepete eklenemez. */
   soldOut?: boolean;
+  /** KDV oranı (%). Fiyat KDV dahildir. */
+  kdv: number;
 }
 
 export interface ProductLine {
@@ -18,12 +20,11 @@ export interface ProductLine {
   variants: Variant[];
 }
 
-/** Price list of 22.10.2026 is net of VAT; the site shows consumer prices with 10% KDV. */
-export const KDV_RATE = 0.1;
-
-function withKdv(net: number): number {
-  return Math.round(net * (1 + KDV_RATE) * 100) / 100;
-}
+/**
+ * Sitedeki fiyatlar KDV dahil raf fiyatlarıdır (panelden değişir). Nar ekşisi %1 KDV'ye tabidir
+ * (GTİP 20/21. fasıl, (I) sayılı liste); oran ürün bazında panelden değiştirilebilir.
+ */
+export const DEFAULT_KDV = 1;
 
 export const STORAGE_NOTE = "+4 °C'de, güneş görmeyen bir yerde";
 
@@ -36,9 +37,9 @@ export const LINES: ProductLine[] = [
     thumb: "/assets/shop/nar-sise-thumb.webp",
     shelfLife: "1 yıl",
     variants: [
-      { sku: "NAR-145", grams: 145, price: withKdv(520) },
-      { sku: "NAR-380", grams: 380, price: withKdv(710), note: "Yeni gramaj" },
-      { sku: "NAR-760", grams: 760, price: withKdv(865) },
+      { sku: "NAR-145", grams: 145, price: 572, kdv: DEFAULT_KDV },
+      { sku: "NAR-380", grams: 380, price: 781, kdv: DEFAULT_KDV, note: "Yeni gramaj" },
+      { sku: "NAR-760", grams: 760, price: 951.5, kdv: DEFAULT_KDV },
     ],
   },
   {
@@ -48,9 +49,9 @@ export const LINES: ProductLine[] = [
       "Aynı Eshki, her gün elinizin altında duran cam şişede. Yüzde yüz doğal; içinde yalnızca nar var.",
     thumb: "/assets/shop/klasik-sise-thumb.webp",
     variants: [
-      { sku: "KLS-330", grams: 330, price: withKdv(645) },
-      { sku: "KLS-685", grams: 685, price: withKdv(745) },
-      { sku: "KLS-1300", grams: 1300, price: withKdv(945) },
+      { sku: "KLS-330", grams: 330, price: 709.5, kdv: DEFAULT_KDV },
+      { sku: "KLS-685", grams: 685, price: 819.5, kdv: DEFAULT_KDV },
+      { sku: "KLS-1300", grams: 1300, price: 1039.5, kdv: DEFAULT_KDV },
     ],
   },
 ];
@@ -106,19 +107,21 @@ let liveVersion = 0;
 let liveRequested = false;
 const liveListeners = new Set<() => void>();
 
-function applyLive(products: { sku: string; price: number; active: boolean }[]) {
+function applyLive(products: { sku: string; price: number; active: boolean; kdv?: number }[]) {
   for (const p of products) {
     for (const line of LINES) {
       const v = line.variants.find((x) => x.sku === p.sku);
       if (v && typeof p.price === "number" && p.price > 0) {
         v.price = p.price;
         v.soldOut = !p.active;
+        if (typeof p.kdv === "number") v.kdv = p.kdv;
       }
     }
     const flat = ALL_VARIANTS.find((x) => x.sku === p.sku);
     if (flat && typeof p.price === "number" && p.price > 0) {
       flat.price = p.price;
       flat.soldOut = !p.active;
+      if (typeof p.kdv === "number") flat.kdv = p.kdv;
     }
   }
   liveVersion += 1;

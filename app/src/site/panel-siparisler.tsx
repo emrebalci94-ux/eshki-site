@@ -379,6 +379,18 @@ function OrderDetail({
             <dd>{formatTL(o.shipping)}</dd>
           </>
         ) : null}
+        {o.kdv.length > 0 ? (
+          <>
+            <dt>KDV dökümü</dt>
+            <dd>
+              {o.kdv.map((k) => (
+                <span className="es-panel__item" key={k.rate}>
+                  %{k.rate}: matrah {formatTL(k.base)} · KDV {formatTL(k.kdv)}
+                </span>
+              ))}
+            </dd>
+          </>
+        ) : null}
         {o.payment !== "yok" ? (
           <>
             <dt>Ödeme</dt>

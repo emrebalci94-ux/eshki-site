@@ -53,7 +53,7 @@ export function PanelAyarlar({ panelKey }: { panelKey: string }) {
             holder: String(form.get("bankHolder") ?? "").trim(),
             iban: String(form.get("bankIban") ?? "").trim(),
           },
-          kurumsalKdv: Number.parseInt(String(form.get("kurumsalKdv") ?? "10"), 10) || 0,
+          kargoKdv: Number.parseInt(String(form.get("kargoKdv") ?? "20"), 10) || 0,
           bannerText: String(form.get("bannerText") ?? "").trim(),
           bannerUntil: String(form.get("bannerUntil") ?? ""),
         },
@@ -123,8 +123,18 @@ export function PanelAyarlar({ panelKey }: { panelKey: string }) {
       </div>
       <h2 className="es-h3 es-ayarlar__h">Kargo</h2>
       <div className="es-field">
-        <label htmlFor="a-ship">Kargo ücreti, TL (0 = ücretsiz)</label>
+        <label htmlFor="a-ship">Kargo ücreti, TL, KDV dahil (0 = ücretsiz)</label>
         <input defaultValue={String(settings.shipping).replace(".", ",")} id="a-ship" inputMode="decimal" name="shipping" type="text" />
+      </div>
+      <div className="es-field">
+        <label htmlFor="a-kargo-kdv">Kargo ücretinin KDV oranı (%) · kargo ücreti KDV dahil girilir</label>
+        <select className="es-panel__select" defaultValue={String(settings.kargoKdv)} id="a-kargo-kdv" name="kargoKdv">
+          {[20, 10, 1, 0].map((k) => (
+            <option key={k} value={String(k)}>
+              %{k}
+            </option>
+          ))}
+        </select>
       </div>
       <h2 className="es-h3 es-ayarlar__h">Bildirimler</h2>
       <div className="es-field">
@@ -149,10 +159,7 @@ export function PanelAyarlar({ panelKey }: { panelKey: string }) {
         <label htmlFor="a-iban">IBAN</label>
         <input autoComplete="off" defaultValue={settings.bank.iban} id="a-iban" name="bankIban" placeholder="TR.." type="text" />
       </div>
-      <div className="es-field">
-        <label htmlFor="a-kdv">Kurumsal tekliflerde KDV oranı (%)</label>
-        <input defaultValue={String(settings.kurumsalKdv)} id="a-kdv" inputMode="numeric" name="kurumsalKdv" type="text" />
-      </div>
+
       <h2 className="es-h3 es-ayarlar__h">Duyuru bandı</h2>
       <p className="es-panel__muted">Sitenin en üstünde ince bir şerit olarak görünür; bitiş tarihinden sonra kendiliğinden kalkar. Kaldırmak için metni silin.</p>
       <div className="es-field">

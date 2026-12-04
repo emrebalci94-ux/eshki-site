@@ -210,6 +210,7 @@ export function TeklifPage() {
               <th>Kalem</th>
               <th className="r">Adet</th>
               <th className="r">Birim fiyat</th>
+              <th className="r">KDV</th>
               <th className="r">Tutar</th>
             </tr>
           </thead>
@@ -219,6 +220,7 @@ export function TeklifPage() {
                 <td>{l.name}</td>
                 <td className="r">{l.qty.toLocaleString("tr-TR")}</td>
                 <td className="r">{formatTL(l.unit)}</td>
+                <td className="r">%{l.kdv}</td>
                 <td className="r">{formatTL(l.unit * l.qty)}</td>
               </tr>
             ))}
@@ -227,21 +229,26 @@ export function TeklifPage() {
                 <td>Kargo / teslimat</td>
                 <td className="r">1</td>
                 <td className="r">{formatTL(q.shipping)}</td>
+                <td className="r">%{q.shippingKdv}</td>
                 <td className="r">{formatTL(q.shipping)}</td>
               </tr>
             ) : null}
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={3}>Ara toplam (KDV hariç)</td>
+              <td colSpan={4}>Ara toplam (KDV hariç)</td>
               <td className="r">{formatTL(q.subtotal)}</td>
             </tr>
-            <tr>
-              <td colSpan={3}>KDV (%{q.kdvRate})</td>
-              <td className="r">{formatTL(q.kdv)}</td>
-            </tr>
+            {q.kdvBreakdown.map((k) => (
+              <tr key={k.rate}>
+                <td colSpan={4}>
+                  KDV %{k.rate} <span className="es-teklif-page__muted">(matrah {formatTL(k.base)})</span>
+                </td>
+                <td className="r">{formatTL(k.kdv)}</td>
+              </tr>
+            ))}
             <tr className="total">
-              <td colSpan={3}>Genel toplam</td>
+              <td colSpan={4}>Genel toplam</td>
               <td className="r">{formatTL(q.total)}</td>
             </tr>
           </tfoot>

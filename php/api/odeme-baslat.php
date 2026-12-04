@@ -81,6 +81,7 @@ foreach ($merged as $sku => $qty) {
         'qty' => $qty,
         'unit' => $unitKurus / 100,
         'total' => ($unitKurus * $qty) / 100,
+        'kdv' => $v['kdv'],
     ];
     $basket[] = [$v['name'], number_format($unitKurus / 100, 2, '.', ''), $qty];
     $subtotalKurus += $unitKurus * $qty;
@@ -102,8 +103,8 @@ $code = '';
 $oid = '';
 try {
     $stmt = $pdo->prepare("INSERT INTO orders (code, status, name, phone, email, city, address, note, gift, gift_note, items_json, subtotal_kurus, item_count,
-        merchant_oid, status_token, payment_status, shipping_kurus, total_kurus, test_payment, contract_accepted_at, customer_ip)
-        VALUES (?, 'odeme_bekliyor', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'bekliyor', ?, ?, ?, datetime('now'), ?)");
+        merchant_oid, status_token, payment_status, shipping_kurus, total_kurus, test_payment, contract_accepted_at, customer_ip, shipping_kdv_rate)
+        VALUES (?, 'odeme_bekliyor', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'bekliyor', ?, ?, ?, datetime('now'), ?, ?)");
     for ($attempt = 0; $attempt < 3; $attempt++) {
         $code = make_code('ESH');
         $oid = str_replace('-', '', $code);
@@ -113,7 +114,7 @@ try {
                 $gift ? 1 : 0, $giftNote,
                 json_encode($lines, JSON_UNESCAPED_UNICODE),
                 $subtotalKurus, $itemCount,
-                $oid, $statusToken, $shippingKurus, $totalKurus, (int) $testMode, $ip,
+                $oid, $statusToken, $shippingKurus, $totalKurus, (int) $testMode, $ip, shipping_kdv_rate(),
             ]);
             break;
         } catch (PDOException $e) {
