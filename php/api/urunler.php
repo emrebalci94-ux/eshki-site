@@ -8,6 +8,11 @@ try {
     foreach (catalog() as $v) {
         $out[] = ['sku' => $v['sku'], 'price' => $v['price'], 'active' => $v['active']];
     }
+    try {
+        maybe_daily_digest();
+    } catch (Throwable $e) {
+        error_log('eshki gunluk ozet: ' . $e->getMessage());
+    }
     json_out(['ok' => true, 'products' => $out]);
 } catch (Throwable $e) {
     error_log('eshki urunler: ' . $e->getMessage());

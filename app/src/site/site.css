@@ -2663,3 +2663,133 @@ html {
   .es-panel__filters .es-tab { flex: 0 0 auto; padding: 10px 14px; }
   .es-siparisler__tools > .es-panel__select, .es-siparisler__tools > .es-panel__btn { flex: 1 1 auto; }
 }
+
+/* Duyuru bandı */
+.es-duyuru {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 34px;
+  padding: 6px 44px;
+  background: var(--es-altin);
+  color: var(--es-kuyu);
+  font-size: 0.86rem;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+.es-duyuru__text { color: inherit; text-decoration: none; }
+.es-duyuru__text:hover { text-decoration: underline; text-underline-offset: 3px; }
+.es-duyuru__close {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  appearance: none;
+  background: none;
+  border: 0;
+  color: inherit;
+  font-size: 1.3rem;
+  line-height: 1;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+/* Panel: kurumsal notlar, takip, teklifler */
+.es-kurumsal-detay { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 28px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--es-hair); }
+.es-kurumsal-bolum { display: grid; gap: 14px; align-content: start; }
+.es-takip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.es-takip label { width: 100%; color: var(--es-muted); font-size: 0.86rem; }
+.es-takip input[type="date"], .es-teklif-ed input, .es-teklif-ed textarea, .es-notlar__form textarea {
+  padding: 9px 10px; background: var(--es-kuyu); border: 1px solid var(--es-hair); color: var(--es-ink); font: inherit; color-scheme: dark;
+}
+.es-takip__due { color: var(--es-altin); font-weight: 500; }
+.es-notlar { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.es-notlar li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 12px; border-left: 2px solid var(--es-line); background: color-mix(in srgb, var(--es-kuyu) 50%, transparent); }
+.es-notlar li p { grid-column: 1 / -1; margin: 0; }
+.es-notlar li .es-panel__link { grid-row: 1; grid-column: 2; font-size: 0.84rem; }
+.es-notlar__form { display: grid; gap: 8px; justify-items: start; }
+.es-notlar__form textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.es-teklifler { display: grid; gap: 12px; }
+.es-teklif { display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--es-hair); }
+.es-teklif[data-status="onaylandi"] { border-color: var(--es-altin); }
+.es-teklif[data-status="iptal"] { opacity: 0.6; }
+.es-teklif header { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; }
+.es-teklif header .es-num { margin-left: auto; font-size: 1.05rem; }
+.es-teklif p { margin: 0; font-size: 0.9rem; white-space: normal; }
+.es-teklif__status { font-size: 0.8rem; padding: 2px 8px; border: 1px solid var(--es-hair); }
+.es-teklif__status[data-status="onaylandi"] { color: var(--es-altin); border-color: var(--es-line); }
+.es-teklif__status[data-status="odendi"] { color: #8fd18f; border-color: #4f9a4f; }
+.es-teklif .es-detay__print { margin-top: 6px; }
+.es-teklif .es-detay__print a.es-panel__btn { text-decoration: none; color: var(--es-ink); }
+.es-teklif-ed { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--es-line); background: color-mix(in srgb, var(--es-kuyu) 55%, transparent); }
+.es-teklif-ed__lines { display: grid; gap: 8px; justify-items: start; }
+.es-teklif-ed__head, .es-teklif-ed__row { display: grid; grid-template-columns: minmax(0, 1fr) 80px 130px 120px 40px; gap: 8px; align-items: center; width: 100%; }
+.es-teklif-ed__head { color: var(--es-muted); font-size: 0.8rem; }
+.es-teklif-ed__row input { width: 100%; box-sizing: border-box; min-width: 0; }
+.es-teklif-ed__row .es-num { text-align: right; }
+.es-teklif-ed__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.es-teklif-ed textarea { width: 100%; box-sizing: border-box; }
+.es-teklif-ed__sum { display: grid; grid-template-columns: auto auto; justify-content: end; gap: 4px 24px; margin: 0; font-variant-numeric: tabular-nums; }
+.es-teklif-ed__sum dt { color: var(--es-muted); }
+.es-teklif-ed__sum dd { margin: 0; text-align: right; }
+.es-ozet__pill--hot { background: var(--es-altin); color: var(--es-kuyu); border-color: var(--es-altin); }
+@media (max-width: 960px) {
+  .es-kurumsal-detay { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .es-teklif-ed__head { display: none; }
+  .es-teklif-ed__row { grid-template-columns: 1fr 1fr; padding-bottom: 10px; border-bottom: 1px solid var(--es-hair); }
+  .es-teklif-ed__row input:first-child { grid-column: 1 / -1; }
+  .es-teklif-ed__grid { grid-template-columns: 1fr; }
+}
+
+/* Teklif sayfası (firmaya giden) */
+.es-teklif-page { min-height: 100dvh; background: var(--es-kuyu); padding: 40px 20px 80px; display: grid; gap: 28px; justify-items: center; align-content: start; }
+.es-teklif-page__preview { margin: 0; padding: 8px 16px; background: var(--es-altin); color: var(--es-kuyu); font-size: 0.86rem; }
+.es-teklif-page__doc { width: min(860px, 100%); box-sizing: border-box; background: #fffdf8; color: #2b0a0b; padding: clamp(24px, 5vw, 56px); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
+.es-teklif-page__doc h1 { margin: 0 0 6px; font-family: var(--es-serif); font-weight: 400; font-size: 1.8rem; color: #4b0004; }
+.es-teklif-page__doc p { margin: 0; }
+.es-teklif-page__brand { font-family: var(--es-serif); font-style: italic; font-size: 2.4rem; color: #4b0004; margin-bottom: 8px !important; }
+.es-teklif-page__muted { color: #6b5555; font-size: 0.88rem; }
+.es-teklif-page__small { margin-top: 16px !important; font-size: 0.8rem; }
+.es-teklif-page__head { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; padding-bottom: 20px; border-bottom: 2px solid #4b0004; }
+.es-teklif-page__meta { text-align: right; }
+.es-teklif-page__to { padding: 20px 0; }
+.es-teklif-page__cap { font-size: 0.75rem; letter-spacing: 0.14em; text-transform: uppercase; color: #863b2b; }
+.es-teklif-page__table { width: 100%; border-collapse: collapse; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.es-teklif-page__table th { text-align: left; font-weight: 500; font-size: 0.8rem; color: #6b5555; padding: 8px 6px; border-bottom: 1px solid #d9cfcf; }
+.es-teklif-page__table td { padding: 10px 6px; border-bottom: 1px solid #eee5e5; }
+.es-teklif-page__table .r { text-align: right; }
+.es-teklif-page__table tfoot td { border-bottom: 0; padding-top: 6px; padding-bottom: 6px; }
+.es-teklif-page__table tfoot .total td { font-weight: 700; font-size: 1.1rem; border-top: 2px solid #2b0a0b; padding-top: 12px; }
+.es-teklif-page__note { margin-top: 20px !important; padding: 14px 16px; background: #f6efe6; font-size: 0.92rem; white-space: pre-wrap; }
+.es-teklif-page__print { margin-top: 24px; }
+.es-teklif-page__print .es-panel__btn { color: #4b0004; border-color: #c9b9b9; }
+.es-teklif-page__action { width: min(860px, 100%); }
+.es-teklif-page__action h2 { margin: 0 0 8px; font-family: var(--es-serif); font-weight: 400; font-size: 1.6rem; }
+.es-teklif-page__form, .es-teklif-page__done, .es-teklif-page__pay { display: grid; gap: 16px; padding: 28px; border: 1px solid var(--es-line); background: var(--es-bordo); }
+.es-teklif-page__fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.es-teklif-page__wide { grid-column: 1 / -1; }
+.es-teklif-page__methods { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.es-teklif-page__methods legend { color: var(--es-muted); font-size: 0.86rem; margin-bottom: 6px; }
+.es-teklif-page__bank { display: grid; grid-template-columns: auto 1fr; gap: 8px 24px; margin: 0; font-size: 1.02rem; }
+.es-teklif-page__bank dt { color: var(--es-muted); }
+.es-teklif-page__bank dd { margin: 0; }
+.es-teklif-page__iframe { width: 100%; min-height: 560px; border: 0; background: #fff; }
+.es-teklif-page__msg { color: var(--es-kum); text-align: center; }
+.es-teklif-page__action .es-teklif-page__muted { color: var(--es-muted); }
+@media (max-width: 640px) {
+  .es-teklif-page { padding: 16px 10px 60px; }
+  .es-teklif-page__fields { grid-template-columns: 1fr; }
+  .es-teklif-page__meta { text-align: left; }
+  .es-teklif-page__form, .es-teklif-page__done, .es-teklif-page__pay { padding: 18px; }
+}
+@media print {
+  .es-teklif-page { background: #fff; padding: 0; }
+  .es-teklif-page__action, .es-teklif-page__print, .es-teklif-page__preview { display: none; }
+  .es-teklif-page__doc { box-shadow: none; padding: 0; width: 100%; }
+}
+@media print {
+  html:has(.es-teklif-page), body:has(.es-teklif-page) { background: #fff !important; }
+}

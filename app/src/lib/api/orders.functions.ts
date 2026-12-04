@@ -69,6 +69,104 @@ export interface AdminRequest {
   deadline: string;
   message: string;
   files: { name: string; size: number; type: string }[];
+  followUp: string;
+  notes: { id: number; at: string; text: string }[];
+  quotes: AdminQuote[];
+}
+
+export type QuoteStatus = "taslak" | "gonderildi" | "onaylandi" | "odendi" | "iptal";
+
+export interface QuoteLine {
+  name: string;
+  qty: number;
+  /** KDV hariç birim fiyat, TL */
+  unit: number;
+}
+
+export interface QuoteBilling {
+  unvan: string;
+  vergiDairesi: string;
+  vergiNo: string;
+  adres: string;
+  email?: string;
+}
+
+export interface AdminQuote {
+  id: number;
+  quoteNo: string;
+  token: string;
+  url: string;
+  status: QuoteStatus;
+  createdAt: string;
+  sentAt: string;
+  viewedAt: string;
+  validUntil: string;
+  lines: QuoteLine[];
+  kdvRate: number;
+  shipping: number;
+  note: string;
+  subtotal: number;
+  kdv: number;
+  total: number;
+  approvedAt: string;
+  approverName: string;
+  billing: QuoteBilling | null;
+  paymentMethod: "" | "kart" | "havale";
+  payment: string;
+  paidAt: string;
+  testPayment: boolean;
+  failedReason: string;
+}
+
+export interface PublicQuote {
+  ok: true;
+  quoteNo: string;
+  status: QuoteStatus;
+  expired: boolean;
+  createdAt: string;
+  validUntil: string;
+  company: string;
+  contactName: string;
+  email: string;
+  lines: QuoteLine[];
+  shipping: number;
+  kdvRate: number;
+  subtotal: number;
+  kdv: number;
+  total: number;
+  note: string;
+  paymentMethod: "" | "kart" | "havale";
+  payment: string;
+  approvedAt: string;
+  approverName: string;
+  billing: QuoteBilling | null;
+  seller: Record<string, string> | null;
+  cardReady: boolean;
+  havaleReady: boolean;
+  bank?: { bank: string; holder: string; iban: string };
+  iframeToken?: string;
+  testMode?: boolean;
+}
+
+export function getQuote(token: string, preview = false) {
+  const q = new URLSearchParams({ t: token });
+  if (preview) q.set("onizleme", "1");
+  return request<PublicQuote>(`/api/teklif.php?${q.toString()}`, { cache: "no-store" });
+}
+
+export function approveQuote(data: {
+  t: string;
+  name: string;
+  email: string;
+  billing: QuoteBilling;
+  method: "kart" | "havale";
+  accept: boolean;
+}) {
+  return post<PublicQuote>("/api/teklif.php", { action: "approve", ...data });
+}
+
+export function payQuote(t: string) {
+  return post<PublicQuote>("/api/teklif.php", { action: "pay", t });
 }
 
 export class ApiError extends Error {
@@ -148,7 +246,10 @@ export function liveProducts() {
 }
 
 export function publicSettings() {
-  return request<{ shipping: number; paymentReady: boolean }>("/api/ayarlar.php", { cache: "no-store" });
+  return request<{ shipping: number; paymentReady: boolean; banner: { text: string; until: string } | null }>(
+    "/api/ayarlar.php",
+    { cache: "no-store" },
+  );
 }
 
 // ── Panel ──────────────────────────────────────────────────────────────
@@ -170,7 +271,42 @@ export function adminSetStatus({ data }: Args<{ key: string; code: string; statu
 }
 
 export function adminListRequests({ data }: Args<{ key: string }>) {
-  return panel<{ state: PanelState; requests: AdminRequest[] }>("listRequests", data);
+  return panel<{ state: PanelState; requests: AdminRequest[]; today: string }>("listRequests", data);
+}
+
+export function adminAddNote({ data }: Args<{ key: string; code: string; text: string }>) {
+  return panel<{ ok: boolean; id: number }>("addNote", data);
+}
+
+export function adminDeleteNote({ data }: Args<{ key: string; id: number }>) {
+  return panel<{ ok: boolean }>("deleteNote", data);
+}
+
+export function adminSetFollowUp({ data }: Args<{ key: string; code: string; date: string }>) {
+  return panel<{ ok: boolean }>("setFollowUp", data);
+}
+
+export function adminSaveQuote({
+  data,
+}: Args<{
+  key: string;
+  code: string;
+  id?: number;
+  lines: QuoteLine[];
+  kdvRate: number;
+  shipping: number;
+  validUntil: string;
+  note: string;
+}>) {
+  return panel<{ ok: boolean; quote: AdminQuote }>("saveQuote", data);
+}
+
+export function adminSendQuote({ data }: Args<{ key: string; id: number }>) {
+  return panel<{ ok: boolean; mailed: boolean; quote: AdminQuote }>("sendQuote", data);
+}
+
+export function adminQuoteAction({ data }: Args<{ key: string; id: number; op: "havale_geldi" | "iptal" | "sil" }>) {
+  return panel<{ ok: boolean }>("quoteAction", data);
 }
 
 export function adminSetRequestStatus({ data }: Args<{ key: string; code: string; status: TalepDurumu }>) {
@@ -190,6 +326,10 @@ export interface PanelSettings {
   shipping: number;
   callbackUrl: string;
   notifyEmails: string;
+  bank: { bank: string; holder: string; iban: string };
+  kurumsalKdv: number;
+  bannerText: string;
+  bannerUntil: string;
 }
 
 export function adminGetSettings({ data }: Args<{ key: string }>) {
@@ -206,6 +346,10 @@ export function adminSetSettings({
   testMode: boolean;
   shipping: number;
   notifyEmails: string;
+  bank?: { bank: string; holder: string; iban: string };
+  kurumsalKdv?: number;
+  bannerText?: string;
+  bannerUntil?: string;
 }>) {
   return panel<{ ok: boolean }>("setSettings", data);
 }

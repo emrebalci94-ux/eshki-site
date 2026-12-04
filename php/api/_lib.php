@@ -66,7 +66,33 @@ function db(): PDO
         sku TEXT PRIMARY KEY, name TEXT NOT NULL, grams INTEGER NOT NULL,
         price_kurus INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0,
         updated_at TEXT NOT NULL DEFAULT (datetime('now')))");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS corporate_notes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')), text TEXT NOT NULL)");
+    $pdo->exec('CREATE INDEX IF NOT EXISTS corporate_notes_code_idx ON corporate_notes (code)');
+    $pdo->exec("CREATE TABLE IF NOT EXISTS quotes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        quote_no TEXT NOT NULL UNIQUE, request_code TEXT NOT NULL, token TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        sent_at TEXT, viewed_at TEXT, valid_until TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'taslak',
+        lines_json TEXT NOT NULL, kdv_rate INTEGER NOT NULL, shipping_kurus INTEGER NOT NULL DEFAULT 0, note TEXT,
+        subtotal_kurus INTEGER NOT NULL, kdv_kurus INTEGER NOT NULL, total_kurus INTEGER NOT NULL,
+        approved_at TEXT, approver_name TEXT, approver_ip TEXT, billing_json TEXT,
+        payment_method TEXT, payment_status TEXT NOT NULL DEFAULT 'yok',
+        paid_kurus INTEGER, paid_at TEXT, test_payment INTEGER NOT NULL DEFAULT 0, failed_reason TEXT)");
+    $pdo->exec('CREATE INDEX IF NOT EXISTS quotes_request_idx ON quotes (request_code)');
+    $pdo->exec("CREATE TABLE IF NOT EXISTS quote_payments (
+        merchant_oid TEXT PRIMARY KEY, quote_id INTEGER NOT NULL, total_kurus INTEGER NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')), status TEXT NOT NULL DEFAULT 'bekliyor')");
     migrate_orders($pdo);
+    $have = [];
+    foreach ($pdo->query('PRAGMA table_info(corporate_requests)')->fetchAll() as $col) {
+        $have[$col['name']] = true;
+    }
+    if (!isset($have['follow_up'])) {
+        $pdo->exec('ALTER TABLE corporate_requests ADD COLUMN follow_up TEXT');
+    }
     seed_products($pdo);
     return $pdo;
 }
@@ -597,4 +623,247 @@ function send_corporate_mails(string $code): void
         $l[] = 'Eshki · eshki.com.tr';
         send_plain_mail((string) $r['email'], 'Eshki kurumsal talebiniz alındı: ' . $r['code'], implode("\r\n", $l));
     }
+}
+
+
+// ── Kurumsal teklifler ─────────────────────────────────────────────────
+
+const QUOTE_STATUSES = ['taslak', 'gonderildi', 'onaylandi', 'odendi', 'iptal'];
+
+function istanbul_today(): string
+{
+    return gmdate('Y-m-d', time() + 3 * 3600);
+}
+
+function kurumsal_kdv_rate(): int
+{
+    $v = (int) setting_get('kurumsal_kdv', '10');
+    return max(0, min(30, $v));
+}
+
+/** @return array{bank:string,holder:string,iban:string} */
+function bank_info(): array
+{
+    return [
+        'bank' => (string) setting_get('bank_name', ''),
+        'holder' => (string) setting_get('bank_holder', ''),
+        'iban' => (string) setting_get('bank_iban', ''),
+    ];
+}
+
+/**
+ * Satırları doğrular, toplamları kuruş olarak hesaplar.
+ * @return array{lines:array,subtotal:int,kdv:int,total:int}
+ */
+function quote_totals(array $rawLines, int $kdvRate, int $shippingKurus): array
+{
+    $lines = [];
+    $net = 0;
+    foreach ($rawLines as $l) {
+        if (!is_array($l)) {
+            fail('INVALID_LINE');
+        }
+        $name = trim((string) ($l['name'] ?? ''));
+        $qty = $l['qty'] ?? null;
+        $unit = $l['unit'] ?? null;
+        if ($name === '' || mb_strlen($name, 'UTF-8') > 160 || !is_int($qty) || $qty < 1 || $qty > 100000
+            || (!is_int($unit) && !is_float($unit)) || $unit < 0 || $unit > 1000000) {
+            fail('INVALID_LINE');
+        }
+        $unitKurus = (int) round($unit * 100);
+        $lines[] = ['name' => $name, 'qty' => $qty, 'unitKurus' => $unitKurus];
+        $net += $unitKurus * $qty;
+    }
+    if (count($lines) === 0 || count($lines) > 30) {
+        fail('INVALID_LINE');
+    }
+    $net += $shippingKurus;
+    $kdv = (int) round($net * $kdvRate / 100);
+    return ['lines' => $lines, 'subtotal' => $net, 'kdv' => $kdv, 'total' => $net + $kdv];
+}
+
+function quote_url(string $token): string
+{
+    return 'https://eshki.com.tr/teklif/?t=' . $token;
+}
+
+function quote_by_token(string $token): ?array
+{
+    if (!preg_match('/^[a-f0-9]{32}$/', $token)) {
+        return null;
+    }
+    $stmt = db()->prepare('SELECT * FROM quotes WHERE token = ?');
+    $stmt->execute([$token]);
+    $q = $stmt->fetch();
+    return $q ?: null;
+}
+
+function request_by_code(string $code): ?array
+{
+    $stmt = db()->prepare('SELECT * FROM corporate_requests WHERE code = ?');
+    $stmt->execute([$code]);
+    $r = $stmt->fetch();
+    return $r ?: null;
+}
+
+function format_day_tr(string $ymd): string
+{
+    $months = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+    $p = explode('-', $ymd);
+    return count($p) === 3 ? ((int) $p[2]) . ' ' . $months[(int) $p[1] - 1] . ' ' . $p[0] : $ymd;
+}
+
+/** Teklif linkini firmaya e-postayla gönderir. */
+function send_quote_mail(array $q): bool
+{
+    $r = request_by_code((string) $q['request_code']);
+    if (!$r || !filter_var((string) $r['email'], FILTER_VALIDATE_EMAIL)) {
+        return false;
+    }
+    $seller = (array) (legal_texts()['seller'] ?? []);
+    $l = [];
+    $l[] = 'Merhaba ' . $r['contact_name'] . ',';
+    $l[] = '';
+    $l[] = $r['company'] . ' için hazırladığımız Eshki kurumsal hediye teklifimiz hazır.';
+    $l[] = '';
+    $l[] = 'Teklif no: ' . $q['quote_no'];
+    $l[] = 'Toplam (KDV dahil): ' . tl((int) $q['total_kurus']);
+    $l[] = 'Geçerlilik: ' . format_day_tr((string) $q['valid_until']) . ' tarihine kadar';
+    $l[] = '';
+    $l[] = 'Teklifin ayrıntılarını görmek, PDF olarak kaydetmek ve onaylamak için:';
+    $l[] = quote_url((string) $q['token']);
+    $l[] = '';
+    $l[] = 'Onay sayfasında kartla ya da havale/EFT ile ödeme seçebilirsiniz. Sorularınız için bu e-postayı yanıtlayabilir ya da ' . ($seller['telefon'] ?? '') . ' numarasını arayabilirsiniz.';
+    $l[] = '';
+    $l[] = 'Eshki · eshki.com.tr';
+    return send_plain_mail((string) $r['email'], 'Eshki kurumsal teklifiniz: ' . $q['quote_no'], implode("\r\n", $l));
+}
+
+/** Teklif onaylanınca ya da ödenince mağazaya bildirim. */
+function send_quote_notice(int $quoteId, string $event): void
+{
+    $stmt = db()->prepare('SELECT * FROM quotes WHERE id = ?');
+    $stmt->execute([$quoteId]);
+    $q = $stmt->fetch();
+    $to = notify_emails();
+    if (!$q || count($to) === 0) {
+        return;
+    }
+    $r = request_by_code((string) $q['request_code']);
+    $company = $r ? (string) $r['company'] : '';
+    $billing = json_list((string) ($q['billing_json'] ?? ''));
+    $titles = [
+        'havale' => 'Teklif onaylandı, havale bekleniyor',
+        'kart' => 'Teklif kartla ödendi',
+    ];
+    $l = [];
+    $l[] = ($titles[$event] ?? 'Teklif güncellendi') . ((int) $q['test_payment'] === 1 ? ' (TEST ÖDEMESİ)' : '') . '.';
+    $l[] = '';
+    $l[] = 'Teklif: ' . $q['quote_no'] . ' · Talep: ' . $q['request_code'];
+    $l[] = 'Firma: ' . $company;
+    $l[] = 'Onaylayan: ' . $q['approver_name'];
+    $l[] = 'Toplam: ' . tl((int) $q['total_kurus']);
+    if ($billing) {
+        $l[] = 'Fatura: ' . trim(($billing['unvan'] ?? '') . ' · ' . ($billing['vergiDairesi'] ?? '') . ' / ' . ($billing['vergiNo'] ?? ''));
+        $l[] = 'Adres: ' . ($billing['adres'] ?? '');
+    }
+    if ($event === 'havale') {
+        $l[] = '';
+        $l[] = 'Havale açıklaması olarak "' . $q['quote_no'] . '" yazmaları istendi. Para gelince panelde "Havale geldi"ye basın.';
+    }
+    $l[] = '';
+    $l[] = 'Panel: https://eshki.com.tr/panel/';
+    $subject = ($event === 'kart' ? 'Ödendi: ' : 'Onaylandı: ') . $q['quote_no'] . ' · ' . $company . ' · ' . tl((int) $q['total_kurus']);
+    send_plain_mail(implode(', ', $to), $subject, implode("\r\n", $l), $r ? (string) $r['email'] : '');
+}
+
+/** Ödeme tamamlanınca firmaya teşekkür e-postası. */
+function send_quote_paid_mail(int $quoteId): void
+{
+    $stmt = db()->prepare('SELECT * FROM quotes WHERE id = ?');
+    $stmt->execute([$quoteId]);
+    $q = $stmt->fetch();
+    $r = $q ? request_by_code((string) $q['request_code']) : null;
+    if (!$q || !$r || !filter_var((string) $r['email'], FILTER_VALIDATE_EMAIL)) {
+        return;
+    }
+    $l = [];
+    $l[] = 'Merhaba ' . $r['contact_name'] . ',';
+    $l[] = '';
+    $l[] = $q['quote_no'] . ' numaralı teklifin ödemesi alındı (' . tl((int) $q['total_kurus']) . '). Teşekkür ederiz.';
+    $l[] = 'Üretim ve teslim planını sizinle paylaşmak için kısa süre içinde iletişime geçeceğiz.';
+    $l[] = '';
+    $l[] = 'Teklif ve onay sayfası: ' . quote_url((string) $q['token']);
+    $l[] = '';
+    $l[] = 'Eshki · eshki.com.tr';
+    send_plain_mail((string) $r['email'], 'Ödemeniz alındı: ' . $q['quote_no'], implode("\r\n", $l));
+}
+
+/**
+ * Günlük takip hatırlatması. Ayrı bir zamanlayıcı gerekmez: site her açıldığında
+ * çağrılır, İstanbul saatiyle 08:30'dan sonra günde bir kez gönderir.
+ */
+function maybe_daily_digest(): void
+{
+    $now = time() + 3 * 3600;
+    if ((int) gmdate('Hi', $now) < 830) {
+        return;
+    }
+    $today = gmdate('Y-m-d', $now);
+    $pdo = db();
+    // Aynı anda iki istek gelirse yalnızca biri göndersin.
+    $stmt = $pdo->prepare("UPDATE settings SET value = ?, updated_at = datetime('now') WHERE key = 'digest_day' AND value <> ?");
+    $stmt->execute([$today, $today]);
+    if ($stmt->rowCount() === 0) {
+        $ins = $pdo->prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('digest_day', ?)");
+        $ins->execute([$today]);
+        if ($ins->rowCount() === 0) {
+            return;
+        }
+    }
+    $due = $pdo->prepare("SELECT code, company, contact_name, phone, follow_up, status FROM corporate_requests
+        WHERE follow_up IS NOT NULL AND follow_up <> '' AND follow_up <= ? AND status NOT IN ('anlasildi', 'kapandi') ORDER BY follow_up");
+    $due->execute([$today]);
+    $followUps = $due->fetchAll();
+    $havale = $pdo->query("SELECT quote_no, total_kurus, approved_at FROM quotes WHERE status = 'onaylandi' AND payment_method = 'havale'")->fetchAll();
+    $prepare = (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE status IN ('yeni', 'arandi')")->fetchColumn();
+    if (count($followUps) === 0 && count($havale) === 0) {
+        return;
+    }
+    $to = notify_emails();
+    if (count($to) === 0) {
+        return;
+    }
+    $l = ['Günaydın. Eshki panelinde bugün bakılacaklar:', ''];
+    if ($followUps) {
+        $l[] = 'Takip zamanı gelen kurumsal talepler:';
+        foreach ($followUps as $f) {
+            $l[] = '- ' . $f['company'] . ' (' . $f['contact_name'] . ', ' . $f['phone'] . ') · ' . $f['code'] . ' · takip: ' . format_day_tr((string) $f['follow_up']);
+        }
+        $l[] = '';
+    }
+    if ($havale) {
+        $l[] = 'Havalesi beklenen onaylı teklifler:';
+        foreach ($havale as $h) {
+            $l[] = '- ' . $h['quote_no'] . ' · ' . tl((int) $h['total_kurus']);
+        }
+        $l[] = '';
+    }
+    if ($prepare > 0) {
+        $l[] = 'Hazırlanacak site siparişi: ' . $prepare;
+        $l[] = '';
+    }
+    $l[] = 'Panel: https://eshki.com.tr/panel/';
+    send_plain_mail(implode(', ', $to), 'Eshki · bugün bakılacaklar (' . format_day_tr($today) . ')', implode("\r\n", $l));
+}
+
+/** Sitenin üstündeki duyuru bandı (panelden). */
+function banner_info(): ?array
+{
+    $text = trim((string) setting_get('banner_text', ''));
+    $until = (string) setting_get('banner_until', '');
+    if ($text === '' || ($until !== '' && $until < istanbul_today())) {
+        return null;
+    }
+    return ['text' => $text, 'until' => $until];
 }

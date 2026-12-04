@@ -1,7 +1,108 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type FormEvent } from "react";
 
-import { adminGetRequestFile, adminSetRequestStatus, type AdminRequest } from "@/lib/api/orders.functions";
+import {
+  adminAddNote,
+  adminDeleteNote,
+  adminGetRequestFile,
+  adminSetFollowUp,
+  adminSetRequestStatus,
+  type AdminRequest,
+} from "@/lib/api/orders.functions";
 import { TALEP_DURUMLARI, type TalepDurumu } from "./kurumsal-options";
+import { TeklifBolumu } from "./panel-teklif";
+import { istRanges } from "./panel-utils";
+
+/** Takip zamanı gelmiş (bugün ya da geçmiş) ve henüz kapanmamış talep. */
+export function followUpDue(r: AdminRequest, today = istRanges().today): boolean {
+  return Boolean(r.followUp) && r.followUp <= today && r.status !== "anlasildi" && r.status !== "kapandi";
+}
+
+function plusDays(n: number): string {
+  return new Date(Date.now() + 3 * 3600 * 1000 + n * 86400000).toISOString().slice(0, 10);
+}
+
+function NotlarTakip({ request: r, panelKey, onChanged }: { request: AdminRequest; panelKey: string; onChanged: () => void }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!text.trim()) return;
+    setBusy(true);
+    try {
+      await adminAddNote({ data: { key: panelKey, code: r.code, text: text.trim() } });
+      setText("");
+      onChanged();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function follow(date: string) {
+    await adminSetFollowUp({ data: { key: panelKey, code: r.code, date } }).catch(() => undefined);
+    onChanged();
+  }
+
+  async function remove(id: number) {
+    if (!window.confirm("Bu not silinsin mi?")) return;
+    await adminDeleteNote({ data: { key: panelKey, id } }).catch(() => undefined);
+    onChanged();
+  }
+
+  const due = followUpDue(r);
+  return (
+    <section className="es-kurumsal-bolum">
+      <h3 className="es-ship__title">Notlar ve takip</h3>
+      <div className="es-takip" data-due={due}>
+        <label htmlFor={`fu-${r.code}`}>Tekrar ara / takip tarihi</label>
+        <input id={`fu-${r.code}`} onChange={(e) => void follow(e.target.value)} type="date" value={r.followUp} />
+        <button className="es-panel__btn" onClick={() => void follow(plusDays(1))} type="button">
+          Yarın
+        </button>
+        <button className="es-panel__btn" onClick={() => void follow(plusDays(3))} type="button">
+          3 gün
+        </button>
+        <button className="es-panel__btn" onClick={() => void follow(plusDays(7))} type="button">
+          1 hafta
+        </button>
+        {r.followUp ? (
+          <button className="es-panel__link" onClick={() => void follow("")} type="button">
+            Kaldır
+          </button>
+        ) : null}
+        {due ? <span className="es-takip__due">Takip zamanı geldi</span> : null}
+      </div>
+      {r.notes.length > 0 ? (
+        <ul className="es-notlar">
+          {r.notes.map((n) => (
+            <li key={n.id}>
+              <span className="es-panel__muted">{formatDate(n.at)}</span>
+              <p className="es-panel__msgtext">{n.text}</p>
+              <button className="es-panel__link" onClick={() => void remove(n.id)} type="button">
+                Sil
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <form className="es-notlar__form" onSubmit={add}>
+        <label className="es-sr" htmlFor={`not-${r.code}`}>
+          Not ekle
+        </label>
+        <textarea
+          id={`not-${r.code}`}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Görüşme notu: ör. 'Ahmet Bey'le konuşuldu, logo dosyası gelecek, 300 adet 380 g istiyorlar.'"
+          rows={2}
+          value={text}
+        />
+        <button className="es-panel__btn" disabled={busy || !text.trim()} type="submit">
+          Not ekle
+        </button>
+      </form>
+    </section>
+  );
+}
 
 const PREVIEWABLE = new Set(["image/png", "image/jpeg", "image/webp"]);
 
@@ -101,16 +202,24 @@ export function KurumsalTalepler({
   onChange: (code: string, status: TalepDurumu) => void;
   onReload: () => void;
 }) {
-  const [filter, setFilter] = useState<TalepDurumu | "hepsi">("hepsi");
+  const [filter, setFilter] = useState<TalepDurumu | "hepsi" | "takip">("hepsi");
   const [openCode, setOpenCode] = useState<string | null>(null);
 
   const counts = useMemo(() => {
-    const map: Record<string, number> = { hepsi: requests.length };
-    for (const r of requests) map[r.status] = (map[r.status] ?? 0) + 1;
+    const map: Record<string, number> = { hepsi: requests.length, takip: 0 };
+    for (const r of requests) {
+      map[r.status] = (map[r.status] ?? 0) + 1;
+      if (followUpDue(r)) map.takip += 1;
+    }
     return map;
   }, [requests]);
 
-  const visible = filter === "hepsi" ? requests : requests.filter((r) => r.status === filter);
+  const visible =
+    filter === "hepsi"
+      ? requests
+      : filter === "takip"
+        ? requests.filter((r) => followUpDue(r) || r.code === openCode)
+        : requests.filter((r) => r.status === filter || r.code === openCode);
 
   async function change(code: string, status: TalepDurumu) {
     onChange(code, status);
@@ -125,7 +234,7 @@ export function KurumsalTalepler({
   return (
     <>
       <div aria-label="Duruma göre filtrele" className="es-tabs es-panel__filters" role="radiogroup">
-        {[{ id: "hepsi" as const, label: "Hepsi" }, ...TALEP_DURUMLARI].map((s) => (
+        {[{ id: "hepsi" as const, label: "Hepsi" }, { id: "takip" as const, label: "Takip zamanı" }, ...TALEP_DURUMLARI].map((s) => (
           <button
             aria-checked={filter === s.id}
             className="es-tab"
@@ -151,6 +260,7 @@ export function KurumsalTalepler({
                 <th scope="col">Firma</th>
                 <th scope="col">Yetkili</th>
                 <th scope="col">Adet</th>
+                <th scope="col">Takip</th>
                 <th scope="col">Durum</th>
               </tr>
             </thead>
@@ -176,6 +286,14 @@ export function KurumsalTalepler({
                     <td>{r.contactName}</td>
                     <td>{r.quantity}</td>
                     <td>
+                      {r.followUp ? (
+                        <span className={followUpDue(r) ? "es-takip__due" : "es-panel__muted"}>{formatDay(r.followUp)}</span>
+                      ) : (
+                        <span className="es-panel__muted">—</span>
+                      )}
+                      {r.quotes.length > 0 ? <span className="es-panel__gift">{r.quotes.length} teklif</span> : null}
+                    </td>
+                    <td>
                       <label className="es-sr" htmlFor={`kt-${r.code}`}>
                         {r.code} durumu
                       </label>
@@ -195,7 +313,7 @@ export function KurumsalTalepler({
                   </tr>
                   {openCode === r.code ? (
                     <tr className="es-panel__detail">
-                      <td colSpan={6}>
+                      <td colSpan={7}>
                         <dl className="es-meta">
                           <dt>Telefon</dt>
                           <dd>
@@ -236,6 +354,10 @@ export function KurumsalTalepler({
                           <dt>Dosyalar</dt>
                           <RequestFiles panelKey={panelKey} request={r} />
                         </dl>
+                        <div className="es-kurumsal-detay">
+                          <NotlarTakip onChanged={onReload} panelKey={panelKey} request={r} />
+                          <TeklifBolumu onChanged={onReload} panelKey={panelKey} request={r} />
+                        </div>
                       </td>
                     </tr>
                   ) : null}

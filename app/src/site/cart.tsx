@@ -156,7 +156,7 @@ declare global {
   }
 }
 
-function loadResizer(): Promise<void> {
+export function loadResizer(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
   if (window.iFrameResize) return Promise.resolve();
   const existing = document.querySelector<HTMLScriptElement>(`script[src="${PAYTR_RESIZER}"]`);

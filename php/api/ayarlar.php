@@ -8,7 +8,8 @@ try {
     json_out([
         'shipping' => shipping_kurus() / 100,
         'paymentReady' => $cfg['ready'],
+        'banner' => banner_info(),
     ]);
 } catch (Throwable $e) {
-    json_out(['shipping' => 0, 'paymentReady' => false]);
+    json_out(['shipping' => 0, 'paymentReady' => false, 'banner' => null]);
 }

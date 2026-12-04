@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as TeklifRouteImport } from './routes/teklif'
 import { Route as PanelRouteImport } from './routes/panel'
 import { Route as OnBilgilendirmeRouteImport } from './routes/on-bilgilendirme'
 import { Route as MesafeliSatisSozlesmesiRouteImport } from './routes/mesafeli-satis-sozlesmesi'
@@ -17,6 +18,11 @@ import { Route as IadeVeCaymaRouteImport } from './routes/iade-ve-cayma'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as IndexRouteImport } from './routes/index'
 
+const TeklifRoute = TeklifRouteImport.update({
+  id: '/teklif',
+  path: '/teklif',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PanelRoute = PanelRouteImport.update({
   id: '/panel',
   path: '/panel',
@@ -61,6 +67,7 @@ export interface FileRoutesByFullPath {
   '/mesafeli-satis-sozlesmesi': typeof MesafeliSatisSozlesmesiRoute
   '/on-bilgilendirme': typeof OnBilgilendirmeRoute
   '/panel': typeof PanelRoute
+  '/teklif': typeof TeklifRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -70,6 +77,7 @@ export interface FileRoutesByTo {
   '/mesafeli-satis-sozlesmesi': typeof MesafeliSatisSozlesmesiRoute
   '/on-bilgilendirme': typeof OnBilgilendirmeRoute
   '/panel': typeof PanelRoute
+  '/teklif': typeof TeklifRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -80,6 +88,7 @@ export interface FileRoutesById {
   '/mesafeli-satis-sozlesmesi': typeof MesafeliSatisSozlesmesiRoute
   '/on-bilgilendirme': typeof OnBilgilendirmeRoute
   '/panel': typeof PanelRoute
+  '/teklif': typeof TeklifRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -91,6 +100,7 @@ export interface FileRouteTypes {
     | '/mesafeli-satis-sozlesmesi'
     | '/on-bilgilendirme'
     | '/panel'
+    | '/teklif'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -100,6 +110,7 @@ export interface FileRouteTypes {
     | '/mesafeli-satis-sozlesmesi'
     | '/on-bilgilendirme'
     | '/panel'
+    | '/teklif'
   id:
     | '__root__'
     | '/'
@@ -109,6 +120,7 @@ export interface FileRouteTypes {
     | '/mesafeli-satis-sozlesmesi'
     | '/on-bilgilendirme'
     | '/panel'
+    | '/teklif'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -119,10 +131,18 @@ export interface RootRouteChildren {
   MesafeliSatisSozlesmesiRoute: typeof MesafeliSatisSozlesmesiRoute
   OnBilgilendirmeRoute: typeof OnBilgilendirmeRoute
   PanelRoute: typeof PanelRoute
+  TeklifRoute: typeof TeklifRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/teklif': {
+      id: '/teklif'
+      path: '/teklif'
+      fullPath: '/teklif'
+      preLoaderRoute: typeof TeklifRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/panel': {
       id: '/panel'
       path: '/panel'
@@ -183,6 +203,7 @@ const rootRouteChildren: RootRouteChildren = {
   MesafeliSatisSozlesmesiRoute: MesafeliSatisSozlesmesiRoute,
   OnBilgilendirmeRoute: OnBilgilendirmeRoute,
   PanelRoute: PanelRoute,
+  TeklifRoute: TeklifRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

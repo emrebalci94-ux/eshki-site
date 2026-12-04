@@ -8,7 +8,7 @@ import {
   type AdminRequest,
 } from "@/lib/api/orders.functions";
 import { PanelAyarlar } from "./panel-ayarlar";
-import { KurumsalTalepler } from "./panel-kurumsal";
+import { followUpDue, KurumsalTalepler } from "./panel-kurumsal";
 import { PanelOzet } from "./panel-ozet";
 import { PanelSiparisler, type OrderFilter } from "./panel-siparisler";
 import { PanelUrunler } from "./panel-urunler";
@@ -204,7 +204,7 @@ export function AdminPanel() {
   const sections: { id: Section; label: string; badge?: number }[] = [
     { id: "ozet", label: "Özet" },
     { id: "siparis", label: "Siparişler", badge: prepareCount },
-    { id: "kurumsal", label: "Kurumsal", badge: requests.filter((r) => r.status === "yeni").length },
+    { id: "kurumsal", label: "Kurumsal", badge: requests.filter((r) => r.status === "yeni" || followUpDue(r)).length },
     { id: "urunler", label: "Ürünler" },
     { id: "ayarlar", label: "Ayarlar" },
   ];
@@ -238,7 +238,7 @@ export function AdminPanel() {
       </header>
       <div className="es-wrap">
         {section === "ozet" ? (
-          <PanelOzet onGo={go} orders={orders} />
+          <PanelOzet onGo={go} onKurumsal={() => setSection("kurumsal")} orders={orders} requests={requests} />
         ) : section === "siparis" ? (
           <PanelSiparisler
             filter={filter}

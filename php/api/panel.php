@@ -3,6 +3,39 @@
 declare(strict_types=1);
 require __DIR__ . '/_lib.php';
 
+/** Panelde gösterilen teklif özeti. */
+function panel_quote(array $q): array
+{
+    return [
+        'id' => (int) $q['id'],
+        'quoteNo' => $q['quote_no'],
+        'token' => $q['token'],
+        'url' => quote_url((string) $q['token']),
+        'status' => $q['status'],
+        'createdAt' => $q['created_at'],
+        'sentAt' => (string) ($q['sent_at'] ?? ''),
+        'viewedAt' => (string) ($q['viewed_at'] ?? ''),
+        'validUntil' => $q['valid_until'],
+        'lines' => array_map(function ($l) {
+            return ['name' => $l['name'], 'qty' => (int) $l['qty'], 'unit' => ((int) $l['unitKurus']) / 100];
+        }, json_list((string) $q['lines_json'])),
+        'kdvRate' => (int) $q['kdv_rate'],
+        'shipping' => ((int) $q['shipping_kurus']) / 100,
+        'note' => (string) ($q['note'] ?? ''),
+        'subtotal' => ((int) $q['subtotal_kurus']) / 100,
+        'kdv' => ((int) $q['kdv_kurus']) / 100,
+        'total' => ((int) $q['total_kurus']) / 100,
+        'approvedAt' => (string) ($q['approved_at'] ?? ''),
+        'approverName' => (string) ($q['approver_name'] ?? ''),
+        'billing' => json_list((string) ($q['billing_json'] ?? '')) ?: null,
+        'paymentMethod' => (string) ($q['payment_method'] ?? ''),
+        'payment' => (string) $q['payment_status'],
+        'paidAt' => (string) ($q['paid_at'] ?? ''),
+        'testPayment' => (int) $q['test_payment'] === 1,
+        'failedReason' => (string) ($q['failed_reason'] ?? ''),
+    ];
+}
+
 require_post();
 $data = json_body();
 $action = is_string($data['action'] ?? null) ? $data['action'] : '';
@@ -93,6 +126,10 @@ switch ($action) {
             'shipping' => shipping_kurus() / 100,
             'callbackUrl' => 'https://eshki.com.tr/api/paytr-bildirim.php',
             'notifyEmails' => implode(', ', notify_emails()),
+            'bank' => bank_info(),
+            'kurumsalKdv' => kurumsal_kdv_rate(),
+            'bannerText' => (string) setting_get('banner_text', ''),
+            'bannerUntil' => (string) setting_get('banner_until', ''),
         ]);
 
     case 'setSettings':
@@ -136,6 +173,30 @@ switch ($action) {
                 $list[] = $e;
             }
             setting_set('notify_emails', implode(', ', $list));
+        }
+        if (isset($data['bank']) && is_array($data['bank'])) {
+            $iban = strtoupper((string) preg_replace('/\s+/', '', (string) ($data['bank']['iban'] ?? '')));
+            if ($iban !== '' && !preg_match('/^TR\d{24}$/', $iban)) {
+                fail('INVALID_IBAN');
+            }
+            setting_set('bank_name', mb_substr(trim((string) ($data['bank']['bank'] ?? '')), 0, 80, 'UTF-8'));
+            setting_set('bank_holder', mb_substr(trim((string) ($data['bank']['holder'] ?? '')), 0, 160, 'UTF-8'));
+            setting_set('bank_iban', $iban);
+        }
+        if (isset($data['kurumsalKdv'])) {
+            $k = $data['kurumsalKdv'];
+            if (!is_int($k) || $k < 0 || $k > 30) {
+                fail('INVALID_KDV');
+            }
+            setting_set('kurumsal_kdv', (string) $k);
+        }
+        if (isset($data['bannerText'])) {
+            $until = (string) ($data['bannerUntil'] ?? '');
+            if ($until !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $until)) {
+                fail('INVALID_BANNER');
+            }
+            setting_set('banner_text', mb_substr(trim((string) $data['bannerText']), 0, 160, 'UTF-8'));
+            setting_set('banner_until', $until);
         }
         json_out(['ok' => true]);
 
@@ -220,7 +281,15 @@ switch ($action) {
         if ($state !== 'ok') {
             json_out(['state' => $state, 'requests' => []]);
         }
-        $rows = $pdo->query('SELECT code, created_at, status, company, contact_name, role, phone, email, city, quantity, products, customizations, deadline, message, files_json FROM corporate_requests ORDER BY id DESC LIMIT 300')->fetchAll();
+        $rows = $pdo->query('SELECT code, created_at, status, company, contact_name, role, phone, email, city, quantity, products, customizations, deadline, message, files_json, follow_up FROM corporate_requests ORDER BY id DESC LIMIT 300')->fetchAll();
+        $notes = [];
+        foreach ($pdo->query('SELECT id, code, created_at, text FROM corporate_notes ORDER BY id')->fetchAll() as $n) {
+            $notes[$n['code']][] = ['id' => (int) $n['id'], 'at' => $n['created_at'], 'text' => $n['text']];
+        }
+        $quotes = [];
+        foreach ($pdo->query('SELECT * FROM quotes ORDER BY id')->fetchAll() as $q) {
+            $quotes[$q['request_code']][] = panel_quote($q);
+        }
         $requests = [];
         foreach ($rows as $r) {
             $files = [];
@@ -243,9 +312,134 @@ switch ($action) {
                 'deadline' => (string) ($r['deadline'] ?? ''),
                 'message' => (string) ($r['message'] ?? ''),
                 'files' => $files,
+                'followUp' => (string) ($r['follow_up'] ?? ''),
+                'notes' => $notes[$r['code']] ?? [],
+                'quotes' => $quotes[$r['code']] ?? [],
             ];
         }
-        json_out(['state' => 'ok', 'requests' => $requests]);
+        json_out(['state' => 'ok', 'requests' => $requests, 'today' => istanbul_today()]);
+
+    case 'addNote':
+        if (check_key($key) !== 'ok') {
+            json_out(['ok' => false]);
+        }
+        $code = is_string($data['code'] ?? null) ? substr($data['code'], 0, 40) : '';
+        $text = str_field($data, 'text', 1, 2000);
+        if (!request_by_code($code)) {
+            fail('NOT_FOUND', 404);
+        }
+        $pdo->prepare('INSERT INTO corporate_notes (code, text) VALUES (?, ?)')->execute([$code, $text]);
+        json_out(['ok' => true, 'id' => (int) $pdo->lastInsertId()]);
+
+    case 'deleteNote':
+        if (check_key($key) !== 'ok') {
+            json_out(['ok' => false]);
+        }
+        $pdo->prepare('DELETE FROM corporate_notes WHERE id = ?')->execute([(int) ($data['id'] ?? 0)]);
+        json_out(['ok' => true]);
+
+    case 'setFollowUp':
+        if (check_key($key) !== 'ok') {
+            json_out(['ok' => false]);
+        }
+        $code = is_string($data['code'] ?? null) ? substr($data['code'], 0, 40) : '';
+        $date = (string) ($data['date'] ?? '');
+        if ($date !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            fail('INVALID');
+        }
+        $pdo->prepare('UPDATE corporate_requests SET follow_up = ? WHERE code = ?')->execute([$date === '' ? null : $date, $code]);
+        json_out(['ok' => true]);
+
+    case 'saveQuote':
+        if (check_key($key) !== 'ok') {
+            json_out(['ok' => false]);
+        }
+        $code = is_string($data['code'] ?? null) ? substr($data['code'], 0, 40) : '';
+        if (!request_by_code($code)) {
+            fail('NOT_FOUND', 404);
+        }
+        $kdvRate = $data['kdvRate'] ?? null;
+        $shipping = $data['shipping'] ?? 0;
+        $validUntil = (string) ($data['validUntil'] ?? '');
+        if (!is_int($kdvRate) || $kdvRate < 0 || $kdvRate > 30 || (!is_int($shipping) && !is_float($shipping)) || $shipping < 0 || $shipping > 100000
+            || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $validUntil)) {
+            fail('INVALID');
+        }
+        $note = str_field($data, 'note', 0, 2000);
+        $t = quote_totals((array) ($data['lines'] ?? []), $kdvRate, (int) round($shipping * 100));
+        $id = (int) ($data['id'] ?? 0);
+        if ($id > 0) {
+            $stmt = $pdo->prepare("UPDATE quotes SET lines_json = ?, kdv_rate = ?, shipping_kurus = ?, note = ?, valid_until = ?, subtotal_kurus = ?, kdv_kurus = ?, total_kurus = ?, updated_at = datetime('now')
+                WHERE id = ? AND request_code = ? AND status IN ('taslak', 'gonderildi')");
+            $stmt->execute([json_encode($t['lines'], JSON_UNESCAPED_UNICODE), $kdvRate, (int) round($shipping * 100), $note, $validUntil, $t['subtotal'], $t['kdv'], $t['total'], $id, $code]);
+            if ($stmt->rowCount() === 0) {
+                fail('LOCKED', 409);
+            }
+        } else {
+            $stmt = $pdo->prepare('INSERT INTO quotes (quote_no, request_code, token, valid_until, lines_json, kdv_rate, shipping_kurus, note, subtotal_kurus, kdv_kurus, total_kurus) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+            for ($i = 0; $i < 3; $i++) {
+                try {
+                    $stmt->execute([make_code('TKL'), $code, bin2hex(random_bytes(16)), $validUntil, json_encode($t['lines'], JSON_UNESCAPED_UNICODE), $kdvRate, (int) round($shipping * 100), $note, $t['subtotal'], $t['kdv'], $t['total']]);
+                    break;
+                } catch (PDOException $e) {
+                    if ($i === 2) {
+                        throw $e;
+                    }
+                }
+            }
+            $id = (int) $pdo->lastInsertId();
+        }
+        $q = $pdo->prepare('SELECT * FROM quotes WHERE id = ?');
+        $q->execute([$id]);
+        json_out(['ok' => true, 'quote' => panel_quote($q->fetch())]);
+
+    case 'sendQuote':
+        if (check_key($key) !== 'ok') {
+            json_out(['ok' => false]);
+        }
+        $stmt = $pdo->prepare("SELECT * FROM quotes WHERE id = ? AND status IN ('taslak', 'gonderildi')");
+        $stmt->execute([(int) ($data['id'] ?? 0)]);
+        $q = $stmt->fetch();
+        if (!$q) {
+            fail('LOCKED', 409);
+        }
+        $mailed = false;
+        try {
+            $mailed = send_quote_mail($q);
+        } catch (Throwable $e) {
+            error_log('eshki teklif e-postasi: ' . $e->getMessage());
+        }
+        $pdo->prepare("UPDATE quotes SET status = 'gonderildi', sent_at = datetime('now'), updated_at = datetime('now') WHERE id = ?")->execute([(int) $q['id']]);
+        $pdo->prepare("UPDATE corporate_requests SET status = 'teklif' WHERE code = ? AND status IN ('yeni', 'iletisim')")->execute([$q['request_code']]);
+        $stmt->execute([(int) $q['id']]);
+        json_out(['ok' => true, 'mailed' => $mailed, 'quote' => panel_quote($stmt->fetch())]);
+
+    case 'quoteAction':
+        if (check_key($key) !== 'ok') {
+            json_out(['ok' => false]);
+        }
+        $id = (int) ($data['id'] ?? 0);
+        $op = (string) ($data['op'] ?? '');
+        if ($op === 'havale_geldi') {
+            $stmt = $pdo->prepare("UPDATE quotes SET status = 'odendi', payment_status = 'odendi', paid_kurus = total_kurus, paid_at = datetime('now'), updated_at = datetime('now')
+                WHERE id = ? AND status = 'onaylandi' AND payment_method = 'havale'");
+            $stmt->execute([$id]);
+            if ($stmt->rowCount() === 0) {
+                fail('LOCKED', 409);
+            }
+            try {
+                send_quote_paid_mail($id);
+            } catch (Throwable $e) {
+                error_log('eshki teklif odeme e-postasi: ' . $e->getMessage());
+            }
+        } elseif ($op === 'iptal') {
+            $pdo->prepare("UPDATE quotes SET status = 'iptal', updated_at = datetime('now') WHERE id = ? AND status <> 'odendi'")->execute([$id]);
+        } elseif ($op === 'sil') {
+            $pdo->prepare("DELETE FROM quotes WHERE id = ? AND status = 'taslak'")->execute([$id]);
+        } else {
+            fail('INVALID');
+        }
+        json_out(['ok' => true]);
 
     case 'setRequestStatus':
         if (check_key($key) !== 'ok') {

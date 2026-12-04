@@ -33,6 +33,39 @@ if (!hash_equals($expected, $hash)) {
     exit;
 }
 
+/** Teklif ödemesinin sonucunu işler (aynı bildirim birden fazla gelebilir). */
+function handle_quote_notification(PDO $pdo, array $payment, string $status, string $totalAmount): void
+{
+    if ($payment['status'] !== 'bekliyor') {
+        return;
+    }
+    $isTest = (string) ($_POST['test_mode'] ?? '0') === '1' ? 1 : 0;
+    $quoteId = (int) $payment['quote_id'];
+    if ($status === 'success') {
+        $amount = (int) ($_POST['payment_amount'] ?? 0);
+        if ($amount !== (int) $payment['total_kurus']) {
+            $pdo->prepare("UPDATE quote_payments SET status = 'tutar_hatasi' WHERE merchant_oid = ?")->execute([$payment['merchant_oid']]);
+            $pdo->prepare("UPDATE quotes SET payment_status = 'basarisiz', failed_reason = ? WHERE id = ?")
+                ->execute(['Tutar uyuşmuyor: ' . $amount . ' / ' . $payment['total_kurus'], $quoteId]);
+            return;
+        }
+        $pdo->prepare("UPDATE quote_payments SET status = 'odendi' WHERE merchant_oid = ?")->execute([$payment['merchant_oid']]);
+        $pdo->prepare("UPDATE quotes SET status = 'odendi', payment_status = 'odendi', paid_kurus = ?, paid_at = datetime('now'), test_payment = ?, failed_reason = NULL, updated_at = datetime('now') WHERE id = ?")
+            ->execute([(int) $totalAmount, $isTest, $quoteId]);
+        try {
+            send_quote_notice($quoteId, 'kart');
+            send_quote_paid_mail($quoteId);
+        } catch (Throwable $e) {
+            error_log('eshki teklif odeme e-postasi: ' . $e->getMessage());
+        }
+        return;
+    }
+    $reason = trim((string) ($_POST['failed_reason_code'] ?? '') . ' ' . (string) ($_POST['failed_reason_msg'] ?? ''));
+    $pdo->prepare("UPDATE quote_payments SET status = 'basarisiz' WHERE merchant_oid = ?")->execute([$payment['merchant_oid']]);
+    $pdo->prepare("UPDATE quotes SET payment_status = 'basarisiz', failed_reason = ?, test_payment = ? WHERE id = ? AND payment_status <> 'odendi'")
+        ->execute([mb_substr($reason, 0, 300, 'UTF-8'), $isTest, $quoteId]);
+}
+
 try {
     $pdo = db();
     $stmt = $pdo->prepare('SELECT code, payment_status, total_kurus FROM orders WHERE merchant_oid = ?');
@@ -40,6 +73,15 @@ try {
     $order = $stmt->fetch();
 
     if (!$order) {
+        // Kurumsal teklif ödemesi mi?
+        $qp = $pdo->prepare('SELECT * FROM quote_payments WHERE merchant_oid = ?');
+        $qp->execute([$oid]);
+        $payment = $qp->fetch();
+        if ($payment) {
+            handle_quote_notification($pdo, $payment, $status, $totalAmount);
+            echo 'OK';
+            exit;
+        }
         // Tanımadığımız sipariş: PayTR tekrar denemesin diye yine OK dönülür, kayda geçer.
         error_log('eshki paytr bildirim: bilinmeyen siparis ' . $oid);
         echo 'OK';

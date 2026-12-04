@@ -17,6 +17,7 @@ import {
   type ProductLine,
 } from "./catalog";
 import { Kurumsal } from "./kurumsal";
+import { publicSettings } from "@/lib/api/orders.functions";
 
 function CollectionLink() {
   return (
@@ -40,6 +41,44 @@ const NAV = [
 
 function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** Panelden yönetilen duyuru şeridi (ör. yılbaşı son sipariş tarihi). */
+function Duyuru() {
+  const [banner, setBanner] = useState<{ text: string; until: string } | null>(null);
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem("eshki-duyuru-kapali")) return;
+    } catch {
+      // ignore
+    }
+    publicSettings()
+      .then((s) => setBanner(s.banner ?? null))
+      .catch(() => undefined);
+  }, []);
+  if (!banner) return null;
+  return (
+    <div className="es-duyuru">
+      <a className="es-duyuru__text" href="#kurumsal">
+        {banner.text}
+      </a>
+      <button
+        aria-label="Duyuruyu kapat"
+        className="es-duyuru__close"
+        onClick={() => {
+          setBanner(null);
+          try {
+            window.sessionStorage.setItem("eshki-duyuru-kapali", "1");
+          } catch {
+            // ignore
+          }
+        }}
+        type="button"
+      >
+        ×
+      </button>
+    </div>
+  );
 }
 
 function SiteHeader() {
@@ -74,6 +113,7 @@ function SiteHeader() {
   return (
     <>
       <header className="es-header" data-solid={solid || menu ? "true" : "false"}>
+        <Duyuru />
         <div className="es-wrap es-header__bar">
           <div className="es-header__left">
             <nav aria-label="Ana menü" className="es-header__nav">

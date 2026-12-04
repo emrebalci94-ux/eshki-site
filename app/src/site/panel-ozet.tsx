@@ -1,11 +1,14 @@
 import { useMemo, useState } from "react";
 
-import type { AdminOrder, OrderStatus } from "@/lib/api/orders.functions";
+import type { AdminOrder, AdminRequest, OrderStatus } from "@/lib/api/orders.functions";
 import { formatTL } from "./catalog";
+import { followUpDue } from "./panel-kurumsal";
 import { countsAsSale, daysAgo, formatDate, istDay, istRanges, needsPreparing, parseUtc, statusLabel } from "./panel-utils";
 
 interface Props {
   orders: AdminOrder[];
+  requests: AdminRequest[];
+  onKurumsal: () => void;
   onGo: (filter: OrderStatus | "hazirlanacak" | "hepsi", code?: string) => void;
 }
 
@@ -14,7 +17,10 @@ function sum(list: AdminOrder[]) {
 }
 
 /** Özet: ciro, hazırlanacaklar, son 14 gün ve en çok satanlar. */
-export function PanelOzet({ orders, onGo }: Props) {
+export function PanelOzet({ orders, requests, onKurumsal, onGo }: Props) {
+  const kurumsalDue = requests.filter((r) => followUpDue(r)).length;
+  const kurumsalNew = requests.filter((r) => r.status === "yeni").length;
+  const havaleWaiting = requests.flatMap((r) => r.quotes).filter((q) => q.status === "onaylandi" && q.paymentMethod === "havale").length;
   const [withTest, setWithTest] = useState(false);
   const hasTest = orders.some((o) => o.testPayment);
 
@@ -79,6 +85,21 @@ export function PanelOzet({ orders, onGo }: Props) {
       </div>
 
       <div className="es-ozet__notes">
+        {kurumsalNew > 0 ? (
+          <button className="es-ozet__pill es-ozet__pill--hot" onClick={onKurumsal} type="button">
+            Yeni kurumsal talep: {kurumsalNew}
+          </button>
+        ) : null}
+        {kurumsalDue > 0 ? (
+          <button className="es-ozet__pill es-ozet__pill--hot" onClick={onKurumsal} type="button">
+            Takip zamanı gelen kurumsal: {kurumsalDue}
+          </button>
+        ) : null}
+        {havaleWaiting > 0 ? (
+          <button className="es-ozet__pill" onClick={onKurumsal} type="button">
+            Havalesi beklenen teklif: {havaleWaiting}
+          </button>
+        ) : null}
         {data.shipped > 0 ? (
           <button className="es-ozet__pill" onClick={() => onGo("kargoda")} type="button">
             Kargoda: {data.shipped}

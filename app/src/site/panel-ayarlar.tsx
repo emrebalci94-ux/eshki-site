@@ -48,6 +48,14 @@ export function PanelAyarlar({ panelKey }: { panelKey: string }) {
           testMode,
           shipping: Math.round(shipping * 100) / 100,
           notifyEmails: String(form.get("notifyEmails") ?? "").trim(),
+          bank: {
+            bank: String(form.get("bankName") ?? "").trim(),
+            holder: String(form.get("bankHolder") ?? "").trim(),
+            iban: String(form.get("bankIban") ?? "").trim(),
+          },
+          kurumsalKdv: Number.parseInt(String(form.get("kurumsalKdv") ?? "10"), 10) || 0,
+          bannerText: String(form.get("bannerText") ?? "").trim(),
+          bannerUntil: String(form.get("bannerUntil") ?? ""),
         },
       });
       if (res.ok) {
@@ -64,7 +72,9 @@ export function PanelAyarlar({ panelKey }: { panelKey: string }) {
         text:
           code === "INVALID_MERCHANT_ID"
             ? "Mağaza numarası yalnızca rakamlardan oluşmalı."
-            : code === "INVALID_NOTIFY"
+            : code === "INVALID_IBAN"
+              ? "IBAN'ı kontrol edin: TR ile başlayan 26 karakter olmalı."
+              : code === "INVALID_NOTIFY"
               ? "Bildirim adreslerini kontrol edin (en fazla 5 e-posta, virgülle ayırın)."
               : code.startsWith("INVALID_MERCHANT")
               ? "Anahtar yalnızca harf ve rakam içermeli; PayTR panelinden kopyalayıp yapıştırın."
@@ -121,7 +131,38 @@ export function PanelAyarlar({ panelKey }: { panelKey: string }) {
         <label htmlFor="a-notify">Yeni sipariş e-postası gidecek adresler (virgülle, en fazla 5)</label>
         <input autoComplete="off" defaultValue={settings.notifyEmails} id="a-notify" inputMode="email" name="notifyEmails" type="text" />
       </div>
-      <p className="es-panel__muted">Ödeme onaylanınca bu adreslere sipariş özeti gider. Telefonunuzdaki e-posta uygulamasında bildirimleri açık tutun.</p>
+      <p className="es-panel__muted">
+        Ödeme onaylanınca, kurumsal talep gelince ve teklif onaylanınca bu adreslere e-posta gider. Takip zamanı gelen
+        talepler için her sabah özet gönderilir.
+      </p>
+      <h2 className="es-h3 es-ayarlar__h">Kurumsal: havale bilgileri</h2>
+      <p className="es-panel__muted">Teklifi onaylayıp havale seçen firmaya bu bilgiler gösterilir. Boş bırakılırsa yalnızca kartla ödeme sunulur.</p>
+      <div className="es-field">
+        <label htmlFor="a-bank">Banka</label>
+        <input autoComplete="off" defaultValue={settings.bank.bank} id="a-bank" name="bankName" type="text" />
+      </div>
+      <div className="es-field">
+        <label htmlFor="a-holder">Hesap adı</label>
+        <input autoComplete="off" defaultValue={settings.bank.holder} id="a-holder" name="bankHolder" type="text" />
+      </div>
+      <div className="es-field">
+        <label htmlFor="a-iban">IBAN</label>
+        <input autoComplete="off" defaultValue={settings.bank.iban} id="a-iban" name="bankIban" placeholder="TR.." type="text" />
+      </div>
+      <div className="es-field">
+        <label htmlFor="a-kdv">Kurumsal tekliflerde KDV oranı (%)</label>
+        <input defaultValue={String(settings.kurumsalKdv)} id="a-kdv" inputMode="numeric" name="kurumsalKdv" type="text" />
+      </div>
+      <h2 className="es-h3 es-ayarlar__h">Duyuru bandı</h2>
+      <p className="es-panel__muted">Sitenin en üstünde ince bir şerit olarak görünür; bitiş tarihinden sonra kendiliğinden kalkar. Kaldırmak için metni silin.</p>
+      <div className="es-field">
+        <label htmlFor="a-banner">Metin</label>
+        <input defaultValue={settings.bannerText} id="a-banner" maxLength={160} name="bannerText" placeholder="Yılbaşı kurumsal hediyeleri için son talep tarihi: 20 Aralık" type="text" />
+      </div>
+      <div className="es-field">
+        <label htmlFor="a-banner-until">Son gösterim günü</label>
+        <input defaultValue={settings.bannerUntil} id="a-banner-until" name="bannerUntil" type="date" />
+      </div>
       {message ? (
         <p className={message.ok ? "es-panel__msg" : "es-field__err"} role="status">
           {message.text}
