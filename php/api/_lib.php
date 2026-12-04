@@ -526,3 +526,75 @@ function send_shipping_mail(string $code): bool
     $lines[] = 'Eshki · ' . ($seller['telefon'] ?? '') . ' · ' . ($seller['eposta'] ?? '');
     return send_plain_mail((string) $o['email'], 'Eshki siparişiniz kargoda: ' . $o['code'], implode("\r\n", $lines));
 }
+
+/** Kurumsal talep gelince: mağazaya bildirim, talep sahibine alındı e-postası. */
+function send_corporate_mails(string $code): void
+{
+    $stmt = db()->prepare('SELECT * FROM corporate_requests WHERE code = ?');
+    $stmt->execute([$code]);
+    $r = $stmt->fetch();
+    if (!$r) {
+        return;
+    }
+    $products = json_list((string) $r['products']);
+    $custom = json_list((string) $r['customizations']);
+    $files = json_list((string) $r['files_json']);
+
+    $to = notify_emails();
+    if (count($to) > 0) {
+        $l = [];
+        $l[] = 'Yeni kurumsal talep geldi.';
+        $l[] = '';
+        $l[] = 'Talep: ' . $r['code'];
+        $l[] = 'Şirket: ' . $r['company'];
+        $l[] = 'Yetkili: ' . $r['contact_name'] . ((string) $r['role'] !== '' ? ' (' . $r['role'] . ')' : '');
+        $l[] = 'Telefon: ' . $r['phone'];
+        $l[] = 'E-posta: ' . $r['email'];
+        if ((string) $r['city'] !== '') {
+            $l[] = 'Şehir: ' . $r['city'];
+        }
+        $l[] = 'Adet: ' . $r['quantity'];
+        $l[] = 'Ürün: ' . (count($products) ? implode(', ', $products) : 'Belirtilmedi');
+        if (count($custom)) {
+            $l[] = 'Kişiselleştirme: ' . implode(', ', $custom);
+        }
+        if ((string) $r['deadline'] !== '') {
+            $l[] = 'Teslim tarihi: ' . $r['deadline'];
+        }
+        if ((string) $r['message'] !== '') {
+            $l[] = '';
+            $l[] = 'Mesaj:';
+            $l[] = (string) $r['message'];
+        }
+        if (count($files)) {
+            $l[] = '';
+            $l[] = 'Ekler (panelden indirilebilir): ' . implode(', ', array_map(function ($f) {
+                return (string) ($f['name'] ?? '');
+            }, $files));
+        }
+        $l[] = '';
+        $l[] = 'Panel: https://eshki.com.tr/panel/';
+        $subject = 'Yeni kurumsal talep ' . $r['code'] . ' · ' . $r['company'] . ' · ' . $r['quantity'] . ' adet';
+        if (!send_plain_mail(implode(', ', $to), $subject, implode("\r\n", $l), (string) $r['email'])) {
+            error_log('eshki kurumsal bildirimi gonderilemedi: ' . $code);
+        }
+    }
+
+    if (filter_var((string) $r['email'], FILTER_VALIDATE_EMAIL)) {
+        $seller = (array) (legal_texts()['seller'] ?? []);
+        $l = [];
+        $l[] = 'Merhaba ' . $r['contact_name'] . ',';
+        $l[] = '';
+        $l[] = 'Eshki kurumsal hediye talebiniz bize ulaştı. Talep numaranız: ' . $r['code'];
+        $l[] = '';
+        $l[] = 'Ekibimiz talebinizi inceleyip en kısa sürede sizinle iletişime geçecek ve size özel teklifimizi iletecek.';
+        $l[] = '';
+        $l[] = 'Talep özeti: ' . $r['quantity'] . ' adet · ' . (count($products) ? implode(', ', $products) : 'ürün seçimi birlikte yapılacak')
+            . (count($custom) ? ' · ' . implode(', ', $custom) : '');
+        $l[] = '';
+        $l[] = 'Sorularınız için bu e-postayı yanıtlayabilir ya da ' . ($seller['telefon'] ?? '') . ' numarasını arayabilirsiniz.';
+        $l[] = '';
+        $l[] = 'Eshki · eshki.com.tr';
+        send_plain_mail((string) $r['email'], 'Eshki kurumsal talebiniz alındı: ' . $r['code'], implode("\r\n", $l));
+    }
+}

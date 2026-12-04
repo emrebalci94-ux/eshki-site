@@ -165,4 +165,10 @@ try {
     fail('UNAVAILABLE', 503);
 }
 
+try {
+    send_corporate_mails($code);
+} catch (Throwable $e) {
+    error_log('eshki kurumsal e-posta: ' . $e->getMessage());
+}
+
 json_out(['ok' => true, 'code' => $code]);
