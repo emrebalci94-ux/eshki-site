@@ -3,12 +3,13 @@
   "seller": {
     "unvan": "ÇBS Balcı Gıda ve Tarım Ürünleri Sanayi Ticaret Limited Şirketi",
     "marka": "Eshki",
-    "adres": "Karacasu Mevki, Karaçay Yanı, PK 65, Kahramanmaraş",
+    "adres": "Karacasu Ferhuş Mah. Yıldırım Beyazıt Cad. No: 8/A, Dulkadiroğlu / Kahramanmaraş",
     "telefon": "0 344 606 06 46",
     "eposta": "info@eshki.com.tr",
     "web": "https://eshki.com.tr",
-    "vergi": "DOLDURULACAK Vergi Dairesi / DOLDURULACAK",
-    "mersis": "DOLDURULACAK"
+    "vergi": "Aksu Vergi Dairesi / 2330654135",
+    "mersis": "0233065413500013",
+    "sicil": "Kahramanmaraş Ticaret Sicil Müdürlüğü / 13447"
   },
   "docs": {
     "on-bilgilendirme": {
@@ -23,7 +24,8 @@
             "Telefon: {telefon}",
             "E-posta: {eposta}",
             "Vergi dairesi ve numarası: {vergi}",
-            "MERSİS numarası: {mersis}"
+            "MERSİS numarası: {mersis}",
+            "Ticaret sicil: {sicil}"
           ]
         },
         {
@@ -86,7 +88,7 @@
         {
           "h": "Madde 1 · Taraflar",
           "p": [
-            "SATICI: {unvan}. Adres: {adres}. Telefon: {telefon}. E-posta: {eposta}. Vergi dairesi ve numarası: {vergi}. MERSİS: {mersis}.",
+            "SATICI: {unvan}. Adres: {adres}. Telefon: {telefon}. E-posta: {eposta}. Vergi dairesi ve numarası: {vergi}. MERSİS: {mersis}. Ticaret sicil: {sicil}.",
             "ALICI: Sipariş sırasında adı, soyadı, teslimat adresi, telefon numarası ve e-posta adresini bildiren kişidir. Alıcının bu bilgileri sipariş kaydında ve sipariş onayı e-postasında yer alır."
           ]
         },
