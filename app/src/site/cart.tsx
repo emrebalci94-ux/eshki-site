@@ -50,6 +50,7 @@ interface CartApi {
 
 const CartContext = createContext<CartApi | null>(null);
 const STORAGE_KEY = "eshki-sepet-v1";
+const LAST_PAYMENT_KEY = "eshki-odeme-son";
 const MAX_QTY = 20;
 
 export function CartProvider({ children }: { children: ReactNode }) {
@@ -262,6 +263,11 @@ export function CartDrawer() {
       }
       setDone({ code: payment.code, total: payment.total, confirmed: state === "odendi" });
       cart.clear();
+      try {
+        window.localStorage.removeItem(LAST_PAYMENT_KEY);
+      } catch {
+        // ignore
+      }
       setGift(false);
       setStep("tamam");
     },
@@ -376,6 +382,16 @@ export function CartDrawer() {
         total: result.total,
         testMode: result.testMode,
       });
+      try {
+        // Banka (3D Secure) ödeme sonrası tüm sayfayı sonuç sayfasına yönlendirirse
+        // sonuç sayfası siparişi buradan bulur ve onaylanınca sepeti boşaltır.
+        window.localStorage.setItem(
+          LAST_PAYMENT_KEY,
+          JSON.stringify({ code: result.code, statusToken: result.statusToken, total: result.total, at: Date.now() }),
+        );
+      } catch {
+        // ignore
+      }
       setStep("odeme");
     } catch (error) {
       const code = error instanceof ApiError ? error.code : "";
