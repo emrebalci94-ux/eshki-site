@@ -1377,6 +1377,23 @@ html {
   font-size: 0.84rem;
 }
 
+.es-footer__kunye {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 16px;
+  font-style: normal;
+  line-height: 1.5;
+}
+
+.es-footer__kunye strong {
+  color: var(--es-ink);
+  font-weight: 600;
+}
+
+.es-footer__kunye a {
+  color: inherit;
+}
+
 /* Cart drawer */
 .es-cart {
   position: fixed;

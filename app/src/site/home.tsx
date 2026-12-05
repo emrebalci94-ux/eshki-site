@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { ScrollScrub, type ScrollScrubScene } from "@/components/scroll-scrub/scroll-scrub";
 import { scrollScrubScenes, scrollScrubTheme } from "@/scroll-scrub-scenes";
 import { CONTACT } from "./brand";
+import legalInfo from "./legal.json";
 import { CartDrawer, CartProvider, useCart, useLiveCatalog } from "./cart";
 import {
   ALL_VARIANTS,
@@ -727,6 +728,8 @@ function Siparis() {
   );
 }
 
+const SELLER_INFO = legalInfo.seller as Record<string, string>;
+
 function SiteFooter() {
   return (
     <footer className="es-footer">
@@ -759,9 +762,21 @@ function SiteFooter() {
           </a>
         </nav>
       </div>
-      <p className="es-wrap es-footer__legal">
-        © {new Date().getFullYear()} {CONTACT.company}. Eshki tescilli bir markadır.
-      </p>
+      <div className="es-wrap es-footer__legal">
+        <address className="es-footer__kunye">
+          <strong>{SELLER_INFO.unvan}</strong>
+          <span>{SELLER_INFO.adres}</span>
+          <span>
+            {SELLER_INFO.vergi} · MERSİS {SELLER_INFO.mersis} · {SELLER_INFO.sicil}
+          </span>
+          <span>
+            <a href={`tel:${SELLER_INFO.telefon.replace(/\s/g, "")}`}>{SELLER_INFO.telefon}</a> ·{" "}
+            <a href={`mailto:${SELLER_INFO.eposta}`}>{SELLER_INFO.eposta}</a>
+          </span>
+          {SELLER_INFO.etbis ? <span>ETBİS kayıt: {SELLER_INFO.etbis}</span> : null}
+        </address>
+        <p>© {new Date().getFullYear()} {CONTACT.company}. Eshki tescilli bir markadır.</p>
+      </div>
     </footer>
   );
 }
