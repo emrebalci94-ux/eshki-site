@@ -3,3 +3,5 @@ app/dist/
 app/.tanstack/
 *.sqlite
 eshki-data/
+pkg/
+*.zip
