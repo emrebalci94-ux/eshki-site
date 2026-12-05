@@ -1,5 +1,5 @@
 {
-  "updated": "3 Aralık 2026",
+  "updated": "5 Aralık 2026",
   "seller": {
     "unvan": "ÇBS Balcı Gıda ve Tarım Ürünleri Sanayi Ticaret Limited Şirketi",
     "marka": "Eshki",
@@ -55,7 +55,7 @@
           "p": [
             "Ürünü teslim aldığınız günden itibaren 14 gün içinde, herhangi bir gerekçe göstermeden ve cezai şart ödemeden sözleşmeden cayabilirsiniz. Birden fazla parça halinde teslim edilen siparişlerde süre, son parçanın teslimiyle başlar.",
             "Cayma hakkınızı kullanmak için bu süre içinde {eposta} adresine e-posta göndermeniz, {telefon} numarasını aramanız ya da yukarıdaki adrese yazılı bildirimde bulunmanız yeterlidir. Bildiriminizde sipariş numaranızı belirtmeniz işlemi hızlandırır.",
-            "Cayma bildiriminizden sonra ürünü 10 gün içinde, size bildireceğimiz anlaşmalı kargo şirketiyle geri gönderirsiniz; bu durumda iade kargo bedeli satıcıya aittir.",
+            "Cayma bildiriminizden sonra ürünü 14 gün içinde, size bildireceğimiz anlaşmalı kargo şirketiyle geri gönderirsiniz; bu durumda iade kargo bedeli satıcıya aittir.",
             "Cayma bildiriminiz bize ulaştıktan sonra 14 gün içinde, ödediğiniz toplam tutar (varsa teslimat masrafı dahil) ödemede kullandığınız kart ile ve size herhangi bir masraf yüklenmeden iade edilir. Kartınıza yansıma süresi bankanıza bağlıdır."
           ]
         },
@@ -76,7 +76,8 @@
           "h": "8. Şikâyet ve itiraz",
           "p": [
             "Sorularınız ve şikâyetleriniz için {telefon} numarasından ya da {eposta} adresinden bize ulaşabilirsiniz.",
-            "Uyuşmazlık halinde, Ticaret Bakanlığınca her yıl ilan edilen parasal sınırlar içinde yerleşim yerinizdeki veya işlemin yapıldığı yerdeki Tüketici Hakem Heyetine, bu sınırların üzerindeki uyuşmazlıklarda Tüketici Mahkemesine başvurabilirsiniz. Başvurularınızı e-Devlet üzerinden Tüketici Bilgi Sistemi (TÜBİS) aracılığıyla da yapabilirsiniz."
+            "Uyuşmazlık halinde, Ticaret Bakanlığınca her yıl ilan edilen parasal sınırlar içinde yerleşim yerinizdeki veya işlemin yapıldığı yerdeki Tüketici Hakem Heyetine, bu sınırların üzerindeki uyuşmazlıklarda Tüketici Mahkemesine başvurabilirsiniz. Başvurularınızı e-Devlet üzerinden Tüketici Bilgi Sistemi (TÜBİS) aracılığıyla da yapabilirsiniz.",
+            "Tüketici hakem heyetinin görev alanına girmeyen (parasal sınırı aşan) uyuşmazlıklarda, tüketici mahkemesinde dava açmadan önce arabulucuya başvurmak zorunludur (6502 sayılı Kanun md. 73/A, dava şartı arabuluculuk)."
           ]
         }
       ]
@@ -118,7 +119,7 @@
           "h": "Madde 5 · Cayma hakkı",
           "p": [
             "Alıcı, ürünü teslim aldığı günden itibaren 14 gün içinde, herhangi bir gerekçe göstermeksizin ve cezai şart ödemeksizin sözleşmeden cayma hakkına sahiptir. Cayma bildirimi {eposta} adresine e-posta, {telefon} numarasına telefon ya da Satıcı adresine yazılı bildirim yoluyla yapılabilir.",
-            "Alıcı, cayma bildiriminden itibaren 10 gün içinde ürünü Satıcının bildireceği anlaşmalı kargo şirketiyle geri gönderir; bu durumda iade kargo bedeli Satıcıya aittir.",
+            "Alıcı, cayma bildiriminden itibaren 14 gün içinde ürünü Satıcının bildireceği anlaşmalı kargo şirketiyle geri gönderir; bu durumda iade kargo bedeli Satıcıya aittir.",
             "Satıcı, cayma bildiriminin kendisine ulaşmasından itibaren 14 gün içinde, teslimat masrafı dahil tahsil ettiği tüm bedeli, ödemede kullanılan kart ile ve Alıcıya herhangi bir masraf yüklemeden iade eder."
           ]
         },
@@ -143,7 +144,8 @@
         {
           "h": "Madde 9 · Uyuşmazlıkların çözümü",
           "p": [
-            "Bu sözleşmeden doğan uyuşmazlıklarda, Ticaret Bakanlığınca her yıl ilan edilen parasal sınırlar dahilinde Alıcının yerleşim yerindeki veya işlemin yapıldığı yerdeki Tüketici Hakem Heyetleri, bu sınırları aşan uyuşmazlıklarda Tüketici Mahkemeleri yetkilidir."
+            "Bu sözleşmeden doğan uyuşmazlıklarda, Ticaret Bakanlığınca her yıl ilan edilen parasal sınırlar dahilinde Alıcının yerleşim yerindeki veya işlemin yapıldığı yerdeki Tüketici Hakem Heyetleri, bu sınırları aşan uyuşmazlıklarda Tüketici Mahkemeleri yetkilidir.",
+            "Tüketici hakem heyetinin görev alanına girmeyen (parasal sınırı aşan) uyuşmazlıklarda, tüketici mahkemesinde dava açmadan önce arabulucuya başvurmak zorunludur (6502 sayılı Kanun md. 73/A, dava şartı arabuluculuk)."
           ]
         },
         {
@@ -173,7 +175,7 @@
         {
           "h": "İade gönderimi ve ödeme iadesi",
           "p": [
-            "Bildiriminizden sonra size anlaşmalı kargo şirketini ve iade kodunu iletiriz; ürünü 10 gün içinde bu kargoyla gönderirsiniz, kargo bedeli bize aittir.",
+            "Bildiriminizden sonra size anlaşmalı kargo şirketini ve iade kodunu iletiriz; ürünü 14 gün içinde bu kargoyla gönderirsiniz, kargo bedeli bize aittir.",
             "Bildiriminiz bize ulaştıktan sonra 14 gün içinde ödediğiniz tutarın tamamı kartınıza iade edilir."
           ]
         },
@@ -214,6 +216,14 @@
           "h": "Saklama süresi",
           "p": [
             "Sipariş ve fatura kayıtları, ilgili mevzuatta öngörülen süreler (Türk Ticaret Kanunu ve Vergi Usul Kanunu uyarınca 10 yıl) boyunca saklanır; süre sonunda silinir veya anonim hale getirilir."
+          ]
+        },
+        {
+          "h": "Çerezler ve tarayıcı depolaması",
+          "p": [
+            "Sitemizde reklam, profilleme veya ziyaretçi takibi amaçlı çerez kullanmıyoruz.",
+            "Sepetinizdeki ürünler yalnızca kendi tarayıcınızda (yerel depolama) tutulur ve bize gönderilmez; tarayıcı ayarlarınızdan dilediğiniz zaman silebilirsiniz.",
+            "Kartla ödeme adımında açılan güvenli ödeme ekranı PayTR Ödeme ve Elektronik Para Kuruluşu A.Ş. tarafından sunulur; bu ekranın ödeme güvenliği için kullandığı zorunlu çerezler PayTR'nin kendi politikalarına tabidir."
           ]
         },
         {
