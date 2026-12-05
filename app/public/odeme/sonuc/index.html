@@ -41,46 +41,104 @@
     // Sepet, ödeme penceresinin üst sayfasıdır; sonucu ona bildir.
     if (inFrame) window.parent.postMessage({ source: "eshki-paytr", result: result }, location.origin);
   } catch (e) {}
+  // Language: the order remembers the page language; otherwise the saved choice.
+  var T = {
+    tr: { wait: "Ödeme sonucu alınıyor", please: "Lütfen bekleyin.", ok: "Ödemeniz alındı", fail: "Ödeme tamamlanmadı",
+      confirming: "Siparişiniz onaylanıyor, birkaç saniye sürebilir.", notTaken: "Kartınızdan tutar çekilmedi.",
+      home: "Eshki ana sayfasına dön", orderNo: "Sipariş numaranız", thanks: "Teşekkür ederiz",
+      paid: "Ödemeniz alındı ve siparişiniz onaylandı. Sipariş özetiniz ve sözleşmeniz e-posta adresinize gönderildi.",
+      failed: "Kartınızdan tutar çekilmedi. Sepetiniz duruyor; yeniden deneyebilir ya da 0 344 606 06 46 numarasını arayabilirsiniz.",
+      back: "Sepete dön ve yeniden dene", waiting: "Siparişiniz onaylanıyor. Onaylanınca sipariş özetiniz e-posta adresinize gönderilir.",
+      progress: "Siparişiniz onaylanıyor", title: "Ödeme sonucu" },
+    en: { wait: "Getting the payment result", please: "Please wait.", ok: "Payment received", fail: "Payment not completed",
+      confirming: "Your order is being confirmed; this can take a few seconds.", notTaken: "No amount was taken from your card.",
+      home: "Back to the Eshki home page", orderNo: "Your order number", thanks: "Thank you",
+      paid: "Your payment has been received and your order is confirmed. Your order summary and contract have been sent to your e-mail address (in Turkish).",
+      failed: "No amount was taken from your card. Your basket is still there; you can try again or call 0 344 606 06 46.",
+      back: "Back to the basket to try again", waiting: "Your order is being confirmed. Once confirmed, your order summary is sent to your e-mail address (in Turkish).",
+      progress: "Your order is being confirmed", title: "Payment result" },
+    ar: { wait: "جارٍ الحصول على نتيجة الدفع", please: "يُرجى الانتظار.", ok: "استلمنا دفعتك", fail: "لم يكتمل الدفع",
+      confirming: "يجري تأكيد طلبك، وقد يستغرق ذلك بضع ثوانٍ.", notTaken: "لم يُخصم أي مبلغ من بطاقتك.",
+      home: "العودة إلى الصفحة الرئيسية لـ Eshki", orderNo: "رقم طلبك", thanks: "شكرًا لك",
+      paid: "استلمنا دفعتك وتم تأكيد طلبك. أرسلنا ملخص الطلب والعقد إلى بريدك الإلكتروني (باللغة التركية).",
+      failed: "لم يُخصم أي مبلغ من بطاقتك. سلتك ما زالت محفوظة؛ يمكنك المحاولة مجددًا أو الاتصال بالرقم 0 344 606 06 46.",
+      back: "العودة إلى السلة والمحاولة مجددًا", waiting: "يجري تأكيد طلبك. بعد التأكيد يُرسل ملخص الطلب إلى بريدك الإلكتروني (باللغة التركية).",
+      progress: "يجري تأكيد طلبك", title: "نتيجة الدفع" },
+    it: { wait: "Recupero dell'esito del pagamento", please: "Attendi un momento.", ok: "Pagamento ricevuto", fail: "Pagamento non completato",
+      confirming: "Stiamo confermando il tuo ordine: può richiedere qualche secondo.", notTaken: "Non è stato addebitato alcun importo sulla tua carta.",
+      home: "Torna alla home page di Eshki", orderNo: "Il tuo numero d'ordine", thanks: "Grazie",
+      paid: "Abbiamo ricevuto il pagamento e il tuo ordine è confermato. Il riepilogo dell'ordine e il contratto sono stati inviati al tuo indirizzo e-mail (in turco).",
+      failed: "Non è stato addebitato alcun importo sulla tua carta. Il carrello è ancora lì: puoi riprovare o chiamare lo 0 344 606 06 46.",
+      back: "Torna al carrello e riprova", waiting: "Stiamo confermando il tuo ordine. Una volta confermato, il riepilogo verrà inviato al tuo indirizzo e-mail (in turco).",
+      progress: "Stiamo confermando il tuo ordine", title: "Esito del pagamento" },
+    fr: { wait: "Récupération du résultat du paiement", please: "Merci de patienter.", ok: "Paiement reçu", fail: "Paiement non abouti",
+      confirming: "Votre commande est en cours de confirmation ; cela peut prendre quelques secondes.", notTaken: "Aucun montant n'a été débité de votre carte.",
+      home: "Retour à l'accueil Eshki", orderNo: "Votre numéro de commande", thanks: "Merci",
+      paid: "Votre paiement a bien été reçu et votre commande est confirmée. Le récapitulatif de commande et le contrat ont été envoyés à votre adresse e-mail (en turc).",
+      failed: "Aucun montant n'a été débité de votre carte. Votre panier est conservé ; vous pouvez réessayer ou appeler le 0 344 606 06 46.",
+      back: "Retour au panier pour réessayer", waiting: "Votre commande est en cours de confirmation. Une fois confirmée, le récapitulatif sera envoyé à votre adresse e-mail (en turc).",
+      progress: "Votre commande est en cours de confirmation", title: "Résultat du paiement" }
+  };
+  var lastRaw = null;
+  try { lastRaw = JSON.parse(localStorage.getItem("eshki-odeme-son") || "null"); } catch (e) {}
+  var lang = (lastRaw && lastRaw.lang) || "";
+  if (!T[lang]) { try { lang = localStorage.getItem("eshki-dil") || "tr"; } catch (e) { lang = "tr"; } }
+  if (!T[lang]) lang = "tr";
+  var t = T[lang];
+  var homePath = lang === "tr" ? "/" : "/" + lang + "/";
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  document.title = t.title + " | Eshki";
+
   var baslik = document.getElementById("baslik");
   var metin = document.getElementById("metin");
   var kod = document.getElementById("kod");
   var link = document.getElementById("link");
+  baslik.textContent = t.wait;
+  metin.textContent = t.please;
+  link.innerHTML = "";
+  var homeA = document.createElement("a");
+  homeA.href = homePath;
+  homeA.textContent = t.home;
+  link.appendChild(homeA);
 
   if (inFrame) {
-    baslik.textContent = result === "ok" ? "Ödemeniz alındı" : "Ödeme tamamlanmadı";
-    metin.textContent = result === "ok" ? "Siparişiniz onaylanıyor, birkaç saniye sürebilir." : "Kartınızdan tutar çekilmedi.";
+    baslik.textContent = result === "ok" ? t.ok : t.fail;
+    metin.textContent = result === "ok" ? t.confirming : t.notTaken;
     return;
   }
 
   // Banka doğrulaması sonrası tüm sayfa buraya geldiyse: siparişi bul, sonucu sunucudan teyit et.
   document.body.className = "top";
   link.hidden = false;
-  var last = null;
-  try { last = JSON.parse(localStorage.getItem("eshki-odeme-son") || "null"); } catch (e) {}
+  var last = lastRaw;
   if (last && (!last.code || !last.statusToken || Date.now() - (last.at || 0) > 3 * 3600 * 1000)) last = null;
 
-  function tl(v) { return Number(v).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " TL"; }
+  var intl = { tr: "tr-TR", en: "en-GB", ar: "ar-u-nu-latn", it: "it-IT", fr: "fr-FR" }[lang];
+  function tl(v) { return Number(v).toLocaleString(intl, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " TL"; }
   function showCode() {
     if (!last) return;
     kod.hidden = false;
-    kod.innerHTML = 'Sipariş numaranız<br><span class="code"></span>';
+    kod.innerHTML = '<span class="lbl"></span><br><span class="code" dir="ltr"></span>';
+    kod.querySelector(".lbl").textContent = t.orderNo;
     kod.querySelector(".code").textContent = last.code + (last.total ? " · " + tl(last.total) : "");
   }
   function paid() {
-    baslik.textContent = "Teşekkür ederiz";
-    metin.textContent = "Ödemeniz alındı ve siparişiniz onaylandı. Sipariş özetiniz ve sözleşmeniz e-posta adresinize gönderildi.";
+    baslik.textContent = t.thanks;
+    metin.textContent = t.paid;
     showCode();
     try { localStorage.removeItem("eshki-sepet-v1"); localStorage.removeItem("eshki-odeme-son"); } catch (e) {}
   }
   function failed() {
-    baslik.textContent = "Ödeme tamamlanmadı";
-    metin.textContent = "Kartınızdan tutar çekilmedi. Sepetiniz duruyor; yeniden deneyebilir ya da 0 344 606 06 46 numarasını arayabilirsiniz.";
-    link.innerHTML = '<a href="/#koleksiyon">Sepete dön ve yeniden dene</a>';
+    baslik.textContent = t.fail;
+    metin.textContent = t.failed;
+    homeA.href = homePath + "#koleksiyon";
+    homeA.textContent = t.back;
     try { localStorage.removeItem("eshki-odeme-son"); } catch (e) {}
   }
   function waiting() {
-    baslik.textContent = "Ödemeniz alındı";
-    metin.textContent = "Siparişiniz onaylanıyor. Onaylanınca sipariş özetiniz e-posta adresinize gönderilir.";
+    baslik.textContent = t.ok;
+    metin.textContent = t.waiting;
     showCode();
   }
 
@@ -89,8 +147,9 @@
     return;
   }
 
-  baslik.textContent = result === "ok" ? "Ödemeniz alındı" : "Ödeme sonucu alınıyor";
-  metin.innerHTML = 'Siparişiniz onaylanıyor<span class="dots"></span>';
+  baslik.textContent = result === "ok" ? t.ok : t.wait;
+  metin.innerHTML = '<span class="prog"></span><span class="dots"></span>';
+  metin.querySelector(".prog").textContent = t.progress;
   showCode();
   var started = Date.now();
   function check() {

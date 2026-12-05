@@ -85,7 +85,7 @@ switch ($action) {
         }
         $rows = $pdo->query('SELECT code, created_at, status, name, phone, email, city, address, note, gift, gift_note, items_json, subtotal_kurus, item_count,
             payment_status, shipping_kurus, total_kurus, paid_kurus, payment_type, installment, failed_reason, test_payment, paid_at,
-            cargo_company, tracking_no, shipped_at, shipping_kdv_rate, packed_at, packed_by FROM orders ORDER BY id DESC LIMIT 500')->fetchAll();
+            cargo_company, tracking_no, shipped_at, shipping_kdv_rate, packed_at, packed_by, lang FROM orders ORDER BY id DESC LIMIT 500')->fetchAll();
         $events = events_by_ref(array_column($rows, 'code'));
         $orders = [];
         foreach ($rows as $r) {
@@ -119,6 +119,7 @@ switch ($action) {
                 'shippedAt' => (string) ($r['shipped_at'] ?? ''),
                 'packedAt' => (string) ($r['packed_at'] ?? ''),
                 'packedBy' => (string) ($r['packed_by'] ?? ''),
+                'lang' => (string) ($r['lang'] ?? 'tr'),
                 'events' => $events[$r['code']] ?? [],
                 'kdv' => array_map(function ($rate, $mk) {
                     return ['rate' => $rate, 'base' => $mk[0] / 100, 'kdv' => $mk[1] / 100];
@@ -312,7 +313,7 @@ switch ($action) {
         if ($state !== 'ok') {
             json_out(['state' => $state, 'requests' => []]);
         }
-        $rows = $pdo->query('SELECT code, created_at, status, company, contact_name, role, phone, email, city, quantity, products, customizations, deadline, message, files_json, follow_up FROM corporate_requests ORDER BY id DESC LIMIT 300')->fetchAll();
+        $rows = $pdo->query('SELECT code, created_at, status, company, contact_name, role, phone, email, city, quantity, products, customizations, deadline, message, files_json, follow_up, occasions, lang FROM corporate_requests ORDER BY id DESC LIMIT 300')->fetchAll();
         $notes = [];
         foreach ($pdo->query('SELECT id, code, created_at, text FROM corporate_notes ORDER BY id')->fetchAll() as $n) {
             $notes[$n['code']][] = ['id' => (int) $n['id'], 'at' => $n['created_at'], 'text' => $n['text']];
@@ -340,6 +341,8 @@ switch ($action) {
                 'quantity' => $r['quantity'],
                 'products' => json_list($r['products']),
                 'customizations' => json_list($r['customizations']),
+                'occasions' => json_list((string) ($r['occasions'] ?? '')),
+                'lang' => (string) ($r['lang'] ?? 'tr'),
                 'deadline' => (string) ($r['deadline'] ?? ''),
                 'message' => (string) ($r['message'] ?? ''),
                 'files' => $files,

@@ -6,7 +6,9 @@ require __DIR__ . '/_lib.php';
 require_post();
 
 const ADET = ["50'den az", '50–100', '100–250', '250–500', "500'den fazla"];
-const URUNLER = ['Nar Şişe', 'Klasik Şişe', 'Henüz karar vermedim'];
+const URUNLER = ['Nar Şişe 145 g', 'Nar Şişe 380 g', 'Nar Şişe 760 g', 'Klasik Şişe 330 g', 'Klasik Şişe 685 g', 'Klasik Şişe 1300 g', 'Henüz karar vermedim'];
+const VESILE = ['Yılbaşı', 'Bayram', 'Müşteri hediyesi', 'Çalışan hediyesi', 'Etkinlik / organizasyon', 'Diğer'];
+const DILLER = ['tr', 'en', 'ar', 'it', 'fr'];
 const KISISEL = ['Logolu kutu', 'Markaya özel kutu tasarımı', 'Kurumsal not kartı', 'Özel etiket'];
 const UZANTILAR = ['png', 'jpg', 'jpeg', 'webp', 'pdf', 'svg', 'ai', 'eps'];
 const TURLER = [
@@ -95,6 +97,8 @@ if (!valid_phone($phone)) {
 }
 $products = post_list('products', URUNLER);
 $customizations = post_list('customizations', KISISEL);
+$occasions = post_list('occasions', VESILE);
+$lang = in_array(post_str('lang'), DILLER, true) ? post_str('lang') : 'tr';
 
 // Dosyalar: files[] olarak gelir.
 $uploads = [];
@@ -149,13 +153,15 @@ try {
         $movedPaths[] = $path;
         $stored[] = ['key' => $key, 'name' => mb_substr($u['name'], 0, 160, 'UTF-8'), 'size' => $u['size'], 'type' => TURLER[$ext] ?? 'application/octet-stream'];
     }
-    $stmt = $pdo->prepare('INSERT INTO corporate_requests (code, company, contact_name, role, phone, email, city, quantity, products, customizations, deadline, message, files_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    $stmt = $pdo->prepare('INSERT INTO corporate_requests (code, company, contact_name, role, phone, email, city, quantity, products, customizations, deadline, message, files_json, occasions, lang) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     $stmt->execute([
         $code, $company, $contactName, $role, $phone, $email, $city, $quantity,
         json_encode($products, JSON_UNESCAPED_UNICODE),
         json_encode($customizations, JSON_UNESCAPED_UNICODE),
         $deadline, $message,
         json_encode($stored, JSON_UNESCAPED_UNICODE),
+        json_encode($occasions, JSON_UNESCAPED_UNICODE),
+        $lang,
     ]);
 } catch (Throwable $e) {
     error_log('eshki kurumsal failed: ' . $e->getMessage());

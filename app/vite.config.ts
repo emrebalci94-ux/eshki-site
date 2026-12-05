@@ -69,7 +69,7 @@ export default defineConfig(({ command, mode }) => {
           autoStaticPathsDiscovery: false,
           failOnError: true,
         },
-        pages: ["/", "/panel", "/depo", "/teklif", "/on-bilgilendirme", "/mesafeli-satis-sozlesmesi", "/iade-ve-cayma", "/kvkk"].map((path) => ({ path })),
+        pages: ["/", "/en", "/ar", "/it", "/fr", "/panel", "/depo", "/teklif", "/on-bilgilendirme", "/mesafeli-satis-sozlesmesi", "/iade-ve-cayma", "/kvkk"].map((path) => ({ path })),
       }),
       higgsfieldDesignInspectorVitePlugin(designInspectorEnabled),
       react({

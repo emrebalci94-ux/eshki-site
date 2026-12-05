@@ -2775,9 +2775,9 @@ html {
 .es-teklif-page__to { padding: 20px 0; }
 .es-teklif-page__cap { font-size: 0.75rem; letter-spacing: 0.14em; text-transform: uppercase; color: #863b2b; }
 .es-teklif-page__table { width: 100%; border-collapse: collapse; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
-.es-teklif-page__table th { text-align: left; font-weight: 500; font-size: 0.8rem; color: #6b5555; padding: 8px 6px; border-bottom: 1px solid #d9cfcf; }
+.es-teklif-page__table th { text-align: start; font-weight: 500; font-size: 0.8rem; color: #6b5555; padding: 8px 6px; border-bottom: 1px solid #d9cfcf; }
 .es-teklif-page__table td { padding: 10px 6px; border-bottom: 1px solid #eee5e5; }
-.es-teklif-page__table .r { text-align: right; }
+.es-teklif-page__table .r { text-align: end; }
 .es-teklif-page__table tfoot td { border-bottom: 0; padding-top: 6px; padding-bottom: 6px; }
 .es-teklif-page__table tfoot .total td { font-weight: 700; font-size: 1.1rem; border-top: 2px solid #2b0a0b; padding-top: 12px; }
 .es-teklif-page__note { margin-top: 20px !important; padding: 14px 16px; background: #f6efe6; font-size: 0.92rem; white-space: pre-wrap; }
@@ -2883,4 +2883,301 @@ html {
 .es-depo__tabs button { flex: none; min-width: 0; }
 @media (max-width: 560px) {
   .es-depo__tabs button { flex-direction: column; gap: 4px; padding: 8px 4px; font-size: 0.86rem; line-height: 1.2; }
+}
+
+/* ── Languages ─────────────────────────────────────────────────────────── */
+.es-lang {
+  position: relative;
+}
+
+.es-lang__btn {
+  list-style: none;
+  cursor: pointer;
+  font-family: var(--es-sans);
+  font-size: 0.72rem;
+  font-weight: 400;
+  letter-spacing: 0.22em;
+  color: var(--es-ink);
+  padding: 8px 2px;
+  border-bottom: 1px solid transparent;
+  user-select: none;
+}
+
+.es-lang__btn::-webkit-details-marker {
+  display: none;
+}
+
+.es-lang__btn::after {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-inline-start: 8px;
+  border-right: 1px solid var(--es-altin);
+  border-bottom: 1px solid var(--es-altin);
+  transform: translateY(-3px) rotate(45deg);
+  transition: transform 0.3s var(--es-ease);
+}
+
+.es-lang[open] .es-lang__btn::after {
+  transform: translateY(0) rotate(-135deg);
+}
+
+.es-lang__btn:focus-visible {
+  outline: 1px solid var(--es-altin);
+  outline-offset: 4px;
+}
+
+.es-lang__menu {
+  position: absolute;
+  inset-inline-end: -14px;
+  top: calc(100% + 10px);
+  z-index: 80;
+  display: grid;
+  min-width: 168px;
+  padding: 8px 0;
+  background: var(--es-kuyu);
+  border: 1px solid var(--es-line);
+  box-shadow: 0 18px 40px color-mix(in srgb, black 45%, transparent);
+}
+
+.es-lang__menu .es-lang__item {
+  padding: 10px 18px;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+}
+
+.es-lang__item {
+  color: var(--es-ink);
+  text-decoration: none;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.es-lang__item:hover,
+.es-lang__item:focus-visible {
+  color: var(--es-altin);
+}
+
+.es-lang__item[aria-current="true"] {
+  color: var(--es-altin);
+}
+
+.es-lang__item[lang="ar"] {
+  font-family: "IBM Plex Sans Arabic", "Noto Sans Arabic", Tahoma, sans-serif;
+}
+
+.es-lang-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding-block: 18px 6px;
+}
+
+.es-lang-row .es-lang__item {
+  font-size: 0.95rem;
+  padding: 4px 0;
+  border-bottom: 1px solid transparent;
+}
+
+.es-lang-row .es-lang__item[aria-current="true"] {
+  border-bottom-color: var(--es-altin);
+}
+
+.es-lang-suggest {
+  position: fixed;
+  z-index: 60;
+  inset-inline: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  margin-inline: auto;
+  max-width: 520px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 14px 48px 14px 20px;
+  background: var(--es-kuyu);
+  border: 1px solid var(--es-line);
+  box-shadow: 0 18px 40px color-mix(in srgb, black 50%, transparent);
+  font-size: 0.9rem;
+  color: var(--es-ink);
+}
+
+.es-lang-suggest[dir="rtl"] {
+  padding: 14px 20px 14px 48px;
+}
+
+.es-lang-suggest a {
+  color: var(--es-altin);
+  text-underline-offset: 3px;
+}
+
+.es-lang-suggest button {
+  position: absolute;
+  inset-inline-end: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: 0;
+  color: inherit;
+  font-size: 1.3rem;
+  line-height: 1;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.es-shipnote {
+  margin: 0;
+  padding: 7px 20px;
+  text-align: center;
+  font-size: 0.8rem;
+  letter-spacing: 0.03em;
+  color: var(--es-kum);
+  background: color-mix(in srgb, black 22%, var(--es-kuyu));
+  border-bottom: 1px solid var(--es-hair);
+}
+
+.es-siparis__note {
+  margin: 0 0 28px;
+  padding: 14px 18px;
+  border: 1px solid var(--es-line);
+  color: var(--es-ink);
+  font-size: 0.95rem;
+}
+
+.es-cart__ship {
+  color: var(--es-altin);
+}
+
+.es-kurumsal__hint {
+  margin: -4px 0 4px;
+  font-size: 0.8rem;
+  color: var(--es-muted);
+}
+
+.es-kurumsal__group {
+  display: grid;
+  grid-template-columns: 9.5rem 1fr;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.es-kurumsal__group-name {
+  font-family: var(--es-serif);
+  font-size: 1.02rem;
+  color: var(--es-ink);
+}
+
+@media (max-width: 560px) {
+  .es-kurumsal__group {
+    grid-template-columns: 1fr;
+  }
+}
+
+.es-legal__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.es-teklif-page__langs {
+  justify-content: center;
+  padding: 0;
+}
+
+.es-teklif-page__langs .es-lang__item {
+  color: var(--es-kum);
+  font-size: 0.86rem;
+}
+
+@media print {
+  .es-teklif-page__langs {
+    display: none;
+  }
+}
+
+/* ── Arabic: own typefaces, right-to-left fixes ───────────────────────── */
+html[lang="ar"] {
+  --es-serif: "Amiri", "Noto Naskh Arabic", "Times New Roman", serif;
+  --es-sans: "IBM Plex Sans Arabic", "Noto Sans Arabic", Tahoma, system-ui, sans-serif;
+}
+
+/* The wordmark stays Latin and in the brand face. */
+html[lang="ar"] .es-wordmark {
+  font-family: "Bodoni Moda", "Bodoni 72", Didot, Georgia, serif;
+}
+
+/* Arabic has no italics or letter-spacing; emphasis is colour. */
+html[lang="ar"] em,
+html[lang="ar"] .es-menu__nav a:nth-child(odd),
+html[lang="ar"] .es-home #nar .scroll-scrub__title {
+  font-style: normal;
+}
+
+html[lang="ar"] .es-h2 em,
+html[lang="ar"] .scroll-scrub__title em {
+  color: var(--es-altin);
+}
+
+html[lang="ar"] .es-header__link,
+html[lang="ar"] .es-menu-btn,
+html[lang="ar"] .es-bag,
+html[lang="ar"] .es-lang__btn {
+  letter-spacing: 0;
+  font-size: 0.86rem;
+}
+
+html[lang="ar"] .eshki-body {
+  line-height: 1.75;
+}
+
+html[dir="rtl"] .es-header__link::after {
+  transform-origin: right;
+}
+
+html[dir="rtl"] .es-arrow {
+  display: inline-block;
+  transform: scaleX(-1);
+}
+
+html[dir="rtl"] .es-duyuru__close {
+  right: auto;
+  left: 10px;
+}
+
+.es-header__link {
+  white-space: nowrap;
+}
+
+/* Longer menu words in other languages: switch to the menu button earlier. */
+html:not([lang="tr"]) .es-header__nav {
+  gap: 24px;
+}
+
+html:not([lang="tr"]) .es-header__link {
+  letter-spacing: 0.16em;
+}
+
+@media (max-width: 1240px) {
+  html:not([lang="tr"]) .es-header__nav {
+    display: none;
+  }
+  html:not([lang="tr"]) .es-menu-btn {
+    display: inline-block;
+  }
+}
+
+@media (max-width: 600px) {
+  .es-shipnote {
+    display: none;
+  }
+}
+
+/* Arabic letters join; tracking breaks the script. */
+html[lang="ar"] .eshki-body *:not(.es-wordmark) {
+  letter-spacing: 0 !important;
 }

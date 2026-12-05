@@ -59,14 +59,27 @@ function startQty(range: string): number {
 function suggestLines(r: AdminRequest): QuoteLine[] {
   const qty = startQty(r.quantity);
   const lines: QuoteLine[] = [];
-  if (r.products.includes("Nar Şişe") || r.products.length === 0 || r.products.includes("Henüz karar vermedim")) {
-    lines.push({ name: "Eshki Nar Şişe 380 g", qty, unit: netOf("NAR-380"), kdv: variantOf("NAR-380")?.kdv ?? DEFAULT_KDV });
+  const add = (sku: string) => {
+    const v = variantOf(sku);
+    if (v && !lines.some((l) => l.name === lineName(v.lineName, v.grams))) {
+      lines.push({ name: lineName(v.lineName, v.grams), qty, unit: netOf(sku), kdv: v.kdv });
+    }
+  };
+  // Yeni form: "Nar Şişe 380 g" gibi gramajlı seçimler.
+  for (const p of r.products) {
+    const v = ALL_VARIANTS.find((x) => p === `${x.lineName} ${x.grams} g`);
+    if (v) add(v.sku);
   }
-  if (r.products.includes("Klasik Şişe")) {
-    lines.push({ name: "Eshki Klasik Şişe 685 g", qty, unit: netOf("KLS-685"), kdv: variantOf("KLS-685")?.kdv ?? DEFAULT_KDV });
-  }
+  // Eski talepler: yalnızca şişe adı.
+  if (r.products.includes("Nar Şişe")) add("NAR-380");
+  if (r.products.includes("Klasik Şişe")) add("KLS-685");
+  if (lines.length === 0) add("NAR-380");
   for (const c of r.customizations) lines.push({ name: c, qty, unit: 0, kdv: OTHER_KDV });
   return lines;
+}
+
+function lineName(line: string, grams: number): string {
+  return `Eshki ${line} ${grams.toLocaleString("tr-TR")} g`;
 }
 
 const NAME_SUGGESTIONS = [

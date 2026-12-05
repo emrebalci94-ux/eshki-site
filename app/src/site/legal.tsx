@@ -1,6 +1,8 @@
 import legal from "./legal.json";
 
 export type LegalSlug = keyof typeof legal.docs;
+/** Yasal metinler yalnızca Türkçedir; yabancı dil sayfaları bu adreslere bağlanır. */
+export const LEGAL_SLUGS = Object.keys(legal.docs) as LegalSlug[];
 
 const SELLER = legal.seller as Record<string, string>;
 

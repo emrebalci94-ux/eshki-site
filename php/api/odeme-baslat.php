@@ -27,6 +27,7 @@ $city = str_field($customer, 'city', 2, 60);
 $address = str_field($customer, 'address', 10, 380);
 $note = str_field($customer, 'note', 0, 600);
 $gift = ($customer['gift'] ?? false) === true;
+$lang = in_array($data['lang'] ?? 'tr', ['tr', 'en', 'ar', 'it', 'fr'], true) ? (string) $data['lang'] : 'tr';
 $giftNote = $gift ? str_field($customer, 'giftNote', 0, 300) : '';
 if (!valid_phone($phone)) {
     fail('INVALID_PHONE');
@@ -103,8 +104,8 @@ $code = '';
 $oid = '';
 try {
     $stmt = $pdo->prepare("INSERT INTO orders (code, status, name, phone, email, city, address, note, gift, gift_note, items_json, subtotal_kurus, item_count,
-        merchant_oid, status_token, payment_status, shipping_kurus, total_kurus, test_payment, contract_accepted_at, customer_ip, shipping_kdv_rate)
-        VALUES (?, 'odeme_bekliyor', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'bekliyor', ?, ?, ?, datetime('now'), ?, ?)");
+        merchant_oid, status_token, payment_status, shipping_kurus, total_kurus, test_payment, contract_accepted_at, customer_ip, shipping_kdv_rate, lang)
+        VALUES (?, 'odeme_bekliyor', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'bekliyor', ?, ?, ?, datetime('now'), ?, ?, ?)");
     for ($attempt = 0; $attempt < 3; $attempt++) {
         $code = make_code('ESH');
         $oid = str_replace('-', '', $code);
@@ -114,7 +115,7 @@ try {
                 $gift ? 1 : 0, $giftNote,
                 json_encode($lines, JSON_UNESCAPED_UNICODE),
                 $subtotalKurus, $itemCount,
-                $oid, $statusToken, $shippingKurus, $totalKurus, (int) $testMode, $ip, shipping_kdv_rate(),
+                $oid, $statusToken, $shippingKurus, $totalKurus, (int) $testMode, $ip, shipping_kdv_rate(), $lang,
             ]);
             break;
         } catch (PDOException $e) {
@@ -156,7 +157,7 @@ $post = [
     'timeout_limit' => '30',
     'currency' => $currency,
     'test_mode' => $testMode,
-    'lang' => 'tr',
+    'lang' => $lang === 'tr' ? 'tr' : 'en',
 ];
 
 $ch = curl_init(getenv('ESHKI_PAYTR_TOKEN_URL') ?: 'https://www.paytr.com/odeme/api/get-token');

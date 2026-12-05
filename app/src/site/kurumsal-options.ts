@@ -2,7 +2,31 @@
 
 export const ADET_SECENEKLERI = ["50'den az", "50–100", "100–250", "250–500", "500'den fazla"] as const;
 
-export const URUN_SECENEKLERI = ["Nar Şişe", "Klasik Şişe", "Henüz karar vermedim"] as const;
+/** Şişe ve gramaj seçenekleri. Değer "Nar Şişe 380 g" biçimindedir (sunucu da bu listeyi bilir). */
+export const URUN_GRUPLARI = [
+  { line: "nar", name: "Nar Şişe", sizes: [145, 380, 760] },
+  { line: "klasik", name: "Klasik Şişe", sizes: [330, 685, 1300] },
+] as const;
+
+export const KARARSIZ = "Henüz karar vermedim";
+
+export function urunDegeri(name: string, grams: number): string {
+  return `${name} ${grams} g`;
+}
+
+export const URUN_SECENEKLERI = [
+  ...URUN_GRUPLARI.flatMap((g) => g.sizes.map((s) => urunDegeri(g.name, s))),
+  KARARSIZ,
+];
+
+export const VESILE_SECENEKLERI = [
+  "Yılbaşı",
+  "Bayram",
+  "Müşteri hediyesi",
+  "Çalışan hediyesi",
+  "Etkinlik / organizasyon",
+  "Diğer",
+] as const;
 
 export const KISISEL_SECENEKLERI = [
   "Logolu kutu",

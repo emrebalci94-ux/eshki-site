@@ -5,40 +5,49 @@ import { scrollScrubScenes, scrollScrubTheme } from "@/scroll-scrub-scenes";
 import { CONTACT } from "./brand";
 import legalInfo from "./legal.json";
 import { CartDrawer, CartProvider, useCart, useLiveCatalog } from "./cart";
-import {
-  ALL_VARIANTS,
-  AVG_NAR_G,
-  LINES,
-  formatKg,
-  formatTL,
-  gramsLabel,
-  narCount,
-  narKg,
-  STORAGE_NOTE,
-  type ProductLine,
-} from "./catalog";
+import { ALL_VARIANTS, AVG_NAR_G, LINES, narCount, narKg, type ProductLine } from "./catalog";
 import { Kurumsal } from "./kurumsal";
 import { publicSettings } from "@/lib/api/orders.functions";
+import { DICTS, I18nProvider, LOCALES, localePath, useI18n, type Locale } from "./i18n";
+import { LangSuggest, LangSwitch } from "./i18n/switcher";
 
-function CollectionLink() {
-  return (
-    <a className="es-cta-line" href="#koleksiyon">
-      Koleksiyonu gör
-    </a>
-  );
+// One scene array per language, built once so the scrub controller keeps a stable identity.
+const SCENES: Record<Locale, ScrollScrubScene[]> = Object.fromEntries(
+  LOCALES.map((locale) => {
+    const d = DICTS[locale];
+    const action = (
+      <a className="es-cta-line" href="#koleksiyon">
+        {d.common.seeCollection}
+      </a>
+    );
+    return [
+      locale,
+      scrollScrubScenes.map((scene, index) => {
+        const text = d.scenes[index];
+        const tags = text?.tags.length ? text.tags : undefined;
+        return {
+          ...scene,
+          label: text?.label ?? scene.label,
+          title: text?.title ?? scene.title,
+          body: text?.body ?? scene.body,
+          tags,
+          actions: index === 0 || index === scrollScrubScenes.length - 1 ? action : undefined,
+        };
+      }),
+    ];
+  }),
+) as Record<Locale, ScrollScrubScene[]>;
+
+function useNav() {
+  const { t } = useI18n();
+  return [
+    { href: "#koleksiyon", label: t.nav.koleksiyon },
+    { href: "#atolye", label: t.nav.atolye },
+    { href: "#sofra", label: t.nav.sofra },
+    { href: "#hikaye", label: t.nav.hikaye },
+    { href: "#kurumsal", label: t.nav.kurumsal },
+  ];
 }
-
-const SCENES: ScrollScrubScene[] = scrollScrubScenes.map((scene, index) =>
-  index === 0 || index === scrollScrubScenes.length - 1 ? { ...scene, actions: <CollectionLink /> } : scene,
-);
-
-const NAV = [
-  { href: "#koleksiyon", label: "Koleksiyon" },
-  { href: "#atolye", label: "Atölye" },
-  { href: "#sofra", label: "Sofra" },
-  { href: "#hikaye", label: "Hikâye" },
-  { href: "#kurumsal", label: "Kurumsal" },
-];
 
 function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -46,8 +55,11 @@ function prefersReducedMotion(): boolean {
 
 /** Panelden yönetilen duyuru şeridi (ör. yılbaşı son sipariş tarihi). */
 function Duyuru() {
+  const { locale, t } = useI18n();
   const [banner, setBanner] = useState<{ text: string; until: string } | null>(null);
   useEffect(() => {
+    // Panelden yazılan duyuru Türkçedir; yabancı dil sayfalarında gösterilmez.
+    if (locale !== "tr") return;
     try {
       if (window.sessionStorage.getItem("eshki-duyuru-kapali")) return;
     } catch {
@@ -56,7 +68,7 @@ function Duyuru() {
     publicSettings()
       .then((s) => setBanner(s.banner ?? null))
       .catch(() => undefined);
-  }, []);
+  }, [locale]);
   if (!banner) return null;
   return (
     <div className="es-duyuru">
@@ -64,7 +76,7 @@ function Duyuru() {
         {banner.text}
       </a>
       <button
-        aria-label="Duyuruyu kapat"
+        aria-label={t.banner.close}
         className="es-duyuru__close"
         onClick={() => {
           setBanner(null);
@@ -84,6 +96,8 @@ function Duyuru() {
 
 function SiteHeader() {
   const cart = useCart();
+  const { t, locale } = useI18n();
+  const nav = useNav();
   const [solid, setSolid] = useState(false);
   const [menu, setMenu] = useState(false);
   const [bumping, setBumping] = useState(false);
@@ -115,10 +129,11 @@ function SiteHeader() {
     <>
       <header className="es-header" data-solid={solid || menu ? "true" : "false"}>
         <Duyuru />
+        {t.shipNotice ? <p className="es-shipnote">{t.shipNotice}</p> : null}
         <div className="es-wrap es-header__bar">
           <div className="es-header__left">
-            <nav aria-label="Ana menü" className="es-header__nav">
-              {NAV.map((item) => (
+            <nav aria-label={t.nav.mainAria} className="es-header__nav">
+              {nav.map((item) => (
                 <a className="es-header__link" href={item.href} key={item.href}>
                   {item.label}
                 </a>
@@ -131,42 +146,46 @@ function SiteHeader() {
               onClick={() => setMenu((v) => !v)}
               type="button"
             >
-              {menu ? "Kapat" : "Menü"}
+              {menu ? t.nav.close : t.nav.menu}
             </button>
           </div>
-          <a aria-label="Eshki, sayfanın başına dön" className="es-wordmark" href="#top">
+          <a aria-label={t.nav.homeAria} className="es-wordmark" href="#top">
             Eshki
           </a>
           <div className="es-header__right">
-            <a className="es-header__phone" href={CONTACT.phoneHref}>
+            <a className="es-header__phone" dir="ltr" href={CONTACT.phoneHref}>
               {CONTACT.phoneDisplay}
             </a>
+            <LangSwitch key={locale} />
             <button
-              aria-label={`Sepet, ${cart.count} ürün`}
+              aria-label={t.nav.cartAria(cart.count)}
               className="es-bag"
               data-bump={bumping ? "true" : "false"}
               onClick={() => cart.setOpen(true)}
               type="button"
             >
-              <span className="es-bag__label">Sepet</span>
+              <span className="es-bag__label">{t.nav.cart}</span>
               <span className="es-bag__count">{cart.count}</span>
             </button>
           </div>
         </div>
       </header>
       <div className="es-menu" data-open={menu ? "true" : "false"} id="es-menu" inert={!menu}>
-        <nav aria-label="Mobil menü" className="es-wrap es-menu__nav">
-          {NAV.map((item) => (
+        <nav aria-label={t.nav.mobileAria} className="es-wrap es-menu__nav">
+          {nav.map((item) => (
             <a href={item.href} key={item.href} onClick={() => setMenu(false)}>
               {item.label}
             </a>
           ))}
           <a href="#siparis" onClick={() => setMenu(false)}>
-            Sipariş ve teslimat
+            {t.nav.siparis}
           </a>
         </nav>
+        <div className="es-wrap">
+          <LangSwitch variant="row" />
+        </div>
         <p className="es-wrap es-menu__contact">
-          <a href={CONTACT.phoneHref}>{CONTACT.phoneDisplay}</a>
+          <a dir="ltr" href={CONTACT.phoneHref}>{CONTACT.phoneDisplay}</a>
           <span>{CONTACT.email}</span>
         </p>
       </div>
@@ -203,6 +222,7 @@ function useCountUp(target: number): number {
 }
 
 function Olcu() {
+  const { t, f } = useI18n();
   const sizes = useMemo(() => [...ALL_VARIANTS].sort((a, b) => a.grams - b.grams), []);
   const [sku, setSku] = useState("NAR-760");
   const selected = sizes.find((v) => v.sku === sku) ?? sizes[0];
@@ -221,12 +241,12 @@ function Olcu() {
       <div className="es-wrap es-olcu__inner">
         <div className="es-olcu__text">
           <h2 className="es-h2" id="olcu-baslik">
-            Bir kilo Eshki için <em>on dört</em> kilo nar.
+            {t.olcu.titleBefore}
+            <em>{t.olcu.titleEm}</em>
+            {t.olcu.titleAfter}
           </h2>
-          <p className="es-lede">
-            Katkı yok, koruyucu yok, ilave şeker yok. Koyuluğu yalnızca nardan gelir. Bir şişe seçin, dalda kaç nar beklediğini görün.
-          </p>
-          <div aria-label="Şişe ve gramaj" className="es-sizes" role="radiogroup">
+          <p className="es-lede">{t.olcu.lede}</p>
+          <div aria-label={t.olcu.sizesAria} className="es-sizes" role="radiogroup">
             {sizes.map((v) => (
               <button
                 aria-checked={v.sku === sku}
@@ -236,20 +256,19 @@ function Olcu() {
                 role="radio"
                 type="button"
               >
-                <span>{gramsLabel(v.grams)}</span>
-                <small>{v.lineName}</small>
+                <span>{f.grams(v.grams)}</span>
+                <small>{t.products[v.line].name}</small>
               </button>
             ))}
           </div>
         </div>
         <div className="es-olcu__result">
           <p aria-hidden="true" className="es-olcu__figure">
-            <span className="es-olcu__num">{formatKg(shown)}</span>
-            <span className="es-olcu__unit">kg nar</span>
+            <span className="es-olcu__num">{f.kg(shown)}</span>
+            <span className="es-olcu__unit">{t.olcu.unit}</span>
           </p>
           <p aria-live="polite" className="es-olcu__note">
-            {gramsLabel(selected.grams)} {selected.lineName} için yaklaşık {formatKg(kg)} kg, yani {count} nar. Hesap ortalama{" "}
-            {AVG_NAR_G} g ağırlığında bir narla yapılmıştır.
+            {t.olcu.note(f.grams(selected.grams), t.products[selected.line].name, f.kg(kg), count, AVG_NAR_G)}
           </p>
           <div aria-hidden="true" className="es-narlar">
             {Array.from({ length: count }, (_, i) => (
@@ -269,25 +288,27 @@ function useVariant(line: ProductLine, initialIndex: number) {
 }
 
 function Price({ value }: { value: number }) {
+  const { t, f } = useI18n();
   return (
     <p className="es-price">
-      {formatTL(value)} <small>KDV dahil</small>
+      {f.tl(value)} <small>{t.common.vatIncluded}</small>
     </p>
   );
 }
 
 function AddButton({ sku, soldOut }: { sku: string; soldOut?: boolean }) {
   const cart = useCart();
+  const { t } = useI18n();
   if (soldOut) {
     return (
       <button className="es-add" disabled type="button">
-        <span>Tükendi</span>
+        <span>{t.common.soldOut}</span>
       </button>
     );
   }
   return (
     <button className="es-add" onClick={() => cart.add(sku)} type="button">
-      <span>Sepete ekle</span>
+      <span>{t.common.addToCart}</span>
       <span aria-hidden="true" className="es-add__plus">
         +
       </span>
@@ -297,6 +318,7 @@ function AddButton({ sku, soldOut }: { sku: string; soldOut?: boolean }) {
 
 function NarSise() {
   useLiveCatalog();
+  const { t, f } = useI18n();
   const line = LINES[0];
   const [variant, setSku] = useVariant(line, 1);
   const largest = Math.max(...line.variants.map((v) => v.grams));
@@ -307,7 +329,7 @@ function NarSise() {
     <article aria-labelledby="nar-sise-baslik" className="es-urun es-urun--split" id="nar-sise">
       <div className="es-stage es-filet" style={stageStyle}>
         <img
-          alt="Eshki Nar Şişe: nar biçimli el yapımı cam şişe, mantar tıpa ve altın rengi püskül"
+          alt={t.products.nar.alt}
           className="es-stage__img"
           decoding="async"
           loading="lazy"
@@ -316,15 +338,15 @@ function NarSise() {
           srcSet="/assets/shop/nar-sise-800.webp 800w, /assets/shop/nar-sise-1400.webp 1400w"
         />
         <span aria-hidden="true" className="es-stage__gram">
-          {gramsLabel(variant.grams)}
+          {f.grams(variant.grams)}
         </span>
       </div>
       <div className="es-urun__info">
         <h3 className="es-h3" id="nar-sise-baslik">
-          {line.name}
+          {t.products.nar.name}
         </h3>
-        <p className="es-lede">{line.description}</p>
-        <div aria-label="Gramaj seçin" className="es-tabs" role="radiogroup">
+        <p className="es-lede">{t.products.nar.description}</p>
+        <div aria-label={t.products.sizeAria} className="es-tabs" role="radiogroup">
           {line.variants.map((v) => (
             <button
               aria-checked={v.sku === variant.sku}
@@ -334,20 +356,20 @@ function NarSise() {
               role="radio"
               type="button"
             >
-              {gramsLabel(v.grams)}
-              {v.soldOut ? <small>Tükendi</small> : v.note ? <small>{v.note}</small> : null}
+              {f.grams(v.grams)}
+              {v.soldOut ? <small>{t.common.soldOut}</small> : v.note ? <small>{t.products.nar.newSize}</small> : null}
             </button>
           ))}
         </div>
         <dl className="es-meta">
-          <dt>Karşılığı</dt>
-          <dd>Yaklaşık {formatKg(narKg(variant.grams))} kg nar</dd>
-          <dt>İçindekiler</dt>
-          <dd>Nar</dd>
-          <dt>Raf ömrü</dt>
-          <dd>{line.shelfLife}</dd>
-          <dt>Saklama</dt>
-          <dd>{STORAGE_NOTE}</dd>
+          <dt>{t.products.equivalent}</dt>
+          <dd>{t.products.equivalentValue(f.kg(narKg(variant.grams)))}</dd>
+          <dt>{t.products.ingredients}</dt>
+          <dd>{t.products.ingredientsValue}</dd>
+          <dt>{t.products.shelfLife}</dt>
+          <dd>{t.products.nar.shelfLife}</dd>
+          <dt>{t.products.storage}</dt>
+          <dd>{t.products.storageValue}</dd>
         </dl>
         <Price value={variant.price} />
         <AddButton sku={variant.sku} soldOut={variant.soldOut} />
@@ -360,6 +382,7 @@ const KLASIK_SPOTS: Record<string, number> = { "KLS-330": 33, "KLS-685": 49, "KL
 
 function KlasikSise() {
   useLiveCatalog();
+  const { t, f } = useI18n();
   const line = LINES[1];
   const [variant, setSku] = useVariant(line, 1);
   const stageStyle = { "--es-x": `${KLASIK_SPOTS[variant.sku] ?? 50}%` } as CSSProperties;
@@ -370,14 +393,14 @@ function KlasikSise() {
         <picture>
           <source media="(max-width: 760px)" srcSet="/assets/shop/klasik-sahne-960.webp" />
           <img
-            alt="Üç boy Eshki Klasik Şişe, altın rengi kapaklı cam şişelerde nar ekşisi"
+            alt={t.products.klasik.alt}
             decoding="async"
             loading="lazy"
             src="/assets/shop/klasik-sahne-1920.webp"
           />
         </picture>
         <div aria-hidden="true" className="es-sahne__glow" />
-        <div aria-label="Gramaj seçin" className="es-sahne__spots" role="radiogroup">
+        <div aria-label={t.products.sizeAria} className="es-sahne__spots" role="radiogroup">
           {line.variants.map((v) => (
             <button
               aria-checked={v.sku === variant.sku}
@@ -388,7 +411,7 @@ function KlasikSise() {
               style={{ left: `${KLASIK_SPOTS[v.sku] ?? 50}%` }}
               type="button"
             >
-              <span>{gramsLabel(v.grams)}</span>
+              <span>{f.grams(v.grams)}</span>
             </button>
           ))}
         </div>
@@ -396,18 +419,18 @@ function KlasikSise() {
       <div className="es-urun__row">
         <div className="es-urun__intro">
           <h3 className="es-h3" id="klasik-baslik">
-            {line.name}
+            {t.products.klasik.name}
           </h3>
-          <p className="es-lede">{line.description}</p>
+          <p className="es-lede">{t.products.klasik.description}</p>
         </div>
         <div className="es-urun__buy">
           <dl className="es-meta">
-            <dt>Gramaj</dt>
-            <dd>{gramsLabel(variant.grams)}</dd>
-            <dt>Karşılığı</dt>
-            <dd>Yaklaşık {formatKg(narKg(variant.grams))} kg nar</dd>
-            <dt>Saklama</dt>
-            <dd>{STORAGE_NOTE}</dd>
+            <dt>{t.products.size}</dt>
+            <dd>{f.grams(variant.grams)}</dd>
+            <dt>{t.products.equivalent}</dt>
+            <dd>{t.products.equivalentValue(f.kg(narKg(variant.grams)))}</dd>
+            <dt>{t.products.storage}</dt>
+            <dd>{t.products.storageValue}</dd>
           </dl>
           <Price value={variant.price} />
           <AddButton sku={variant.sku} soldOut={variant.soldOut} />
@@ -418,16 +441,15 @@ function KlasikSise() {
 }
 
 function Koleksiyon() {
+  const { t } = useI18n();
   return (
     <section aria-labelledby="koleksiyon-baslik" className="es-koleksiyon" id="koleksiyon">
       <div className="es-wrap">
         <div className="es-koleksiyon__head">
           <h2 className="es-h2" id="koleksiyon-baslik">
-            Koleksiyon
+            {t.koleksiyon.title}
           </h2>
-          <p className="es-lede">
-            İki şişe, altı gramaj. Hepsinin içinde yalnızca nar var. Geçmişten ilham alan yeni koleksiyonumuz yakında.
-          </p>
+          <p className="es-lede">{t.koleksiyon.lede}</p>
         </div>
         <NarSise />
         <KlasikSise />
@@ -436,24 +458,17 @@ function Koleksiyon() {
   );
 }
 
-const ADIMLAR = [
-  { t: "Hasat zamanı", d: "Narlarımız, doğanın en cömert olduğu eylül ve kasım ayları arasında, tam olgunlaştığında toplanır.", img: 0 },
-  { t: "Özenle toplanır", d: "Her nar, lezzeti ve kalitesi için tek tek seçilerek hasat edilir.", img: 0 },
-  { t: "Doğal ve taze", d: "Toplanan narlar en kısa sürede işleme tesisimize ulaştırılır. Tazeliği korumak, lezzetin sırrıdır.", img: 0 },
-  { t: "Doğru nar", d: "Narlar boyut, renk ve olgunluk kriterlerine göre otomatik olarak ayrıştırılır. Yalnızca standartlarımızı karşılayanlar üretime alınır.", img: 1 },
-  { t: "Temizlik", d: "Modern tesisimizde, doğal yapısına zarar vermeden birden fazla aşamada yıkanır.", img: 1 },
-  { t: "Soğuk sıkım", d: "Hiçbir ısıl işleme maruz kalmadan, soğuk vakum sistemiyle sıkılır. Narın doğal aroması korunur.", img: 2 },
-  { t: "El değmeden şişeleme", d: "Tamamen kapalı sistemde, hijyenik koşullarda şişelenir. Ardından püskülü bağlanır, özel kutusuna yerleştirilir.", img: 3 },
-];
-
+/** Which workshop image goes with each step. */
+const ADIM_GORSEL = [0, 0, 0, 1, 1, 2, 3];
 const ATOLYE_GORSELLER = [
-  { src: "/assets/img/bahce-1400.webp", alt: "Sabah ışığında dalında olgun narlar ve sisli nar bahçesi" },
-  { src: "/assets/world/ch2-poster.jpg", alt: "Açılan bir narın yakut gibi parlayan taneleri" },
-  { src: "/assets/world/ch3-poster.jpg", alt: "Koyulaşan nar suyunun parlak, koyu yakut renkli dokusu" },
-  { src: "/assets/img/atolye-1400.webp", alt: "Bir ustanın nar biçimli şişenin boynuna altın rengi püskül bağlaması" },
+  "/assets/img/bahce-1400.webp",
+  "/assets/world/ch2-poster.jpg",
+  "/assets/world/ch3-poster.jpg",
+  "/assets/img/atolye-1400.webp",
 ];
 
 function Atolye() {
+  const { t } = useI18n();
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLOListElement>(null);
 
@@ -473,34 +488,32 @@ function Atolye() {
     return () => io.disconnect();
   }, []);
 
-  const activeImg = ADIMLAR[active]?.img ?? 0;
+  const activeImg = ADIM_GORSEL[active] ?? 0;
 
   return (
     <section aria-labelledby="atolye-baslik" className="es-atolye" id="atolye">
       <div className="es-wrap es-atolye__grid">
         <div className="es-atolye__media es-filet">
-          {ATOLYE_GORSELLER.map((g, i) => (
+          {ATOLYE_GORSELLER.map((src, i) => (
             <img
-              alt={g.alt}
+              alt={t.atolye.alts[i]}
               data-active={i === activeImg ? "true" : "false"}
               decoding="async"
-              key={g.src}
+              key={src}
               loading="lazy"
-              src={g.src}
+              src={src}
             />
           ))}
         </div>
         <div className="es-atolye__text">
           <h2 className="es-h2" id="atolye-baslik">
-            Daldan şişeye, <em>ateş görmeden.</em>
+            {t.atolye.titleBefore}
+            <em>{t.atolye.titleEm}</em>
           </h2>
-          <p className="es-lede">
-            Üretimin her adımı gıda ve ziraat mühendislerimizin gözetiminde tamamlanır. Daldaki on dört kilo narın bir kilo
-            Eshki olarak sofranıza gelişi kısaca böyledir.
-          </p>
+          <p className="es-lede">{t.atolye.lede}</p>
           <ol className="es-adimlar" ref={listRef}>
-            {ADIMLAR.map((a, i) => (
-              <li className="es-adim" data-active={i === active ? "true" : "false"} data-adim={i} key={a.t}>
+            {t.atolye.steps.map((a, i) => (
+              <li className="es-adim" data-active={i === active ? "true" : "false"} data-adim={i} key={i}>
                 <span aria-hidden="true" className="es-adim__no">
                   {String(i + 1).padStart(2, "0")}
                 </span>
@@ -515,22 +528,14 @@ function Atolye() {
   );
 }
 
-const ESLESME = [
-  { t: "Salatalar", d: "Çoban ve gavurdağı salatasında limonun yerini alır." },
-  { t: "Izgara ve kebap", d: "Marine sosunda ya da servis öncesi birkaç damla." },
-  { t: "Mezeler", d: "Muhammara, cevizli biber ezmesi ve közlenmiş sebzelerle." },
-  { t: "Bulgur ve köfte", d: "Bulgur pilavında, içli ve çiğ köftede derinlik verir." },
-  { t: "Soslar", d: "Zeytinyağı ve sarımsakla, sirke yerine sade bir sos." },
-  { t: "Serinletici", d: "Suyla sulandırıldığında çekirdekten gelen buruk tat hissedilir." },
-];
-
 function Sofra() {
+  const { t } = useI18n();
   return (
     <section aria-labelledby="sofra-baslik" className="es-sofra" id="sofra">
       <div className="es-sofra__grid">
         <div className="es-sofra__img">
           <img
-            alt="Antika altın kaşıktan nar ve cevizli çoban salatasının üzerine süzülen koyu nar ekşisi"
+            alt={t.sofra.alt}
             decoding="async"
             loading="lazy"
             src="/assets/img/sofra-1400.webp"
@@ -538,15 +543,12 @@ function Sofra() {
         </div>
         <div className="es-sofra__body">
           <h2 className="es-h2" id="sofra-baslik">
-            Sofrada bir kaşık yeter.
+            {t.sofra.title}
           </h2>
-          <p className="es-lede">
-            İçinde katkı ve koruyucu olmadığı için tadı ve kıvamı alıştığınız ekşilerden farklıdır. Az kullanın, farkı
-            hemen duyulur.
-          </p>
+          <p className="es-lede">{t.sofra.lede}</p>
           <ul className="es-eslesme">
-            {ESLESME.map((e) => (
-              <li key={e.t}>
+            {t.sofra.pairs.map((e, i) => (
+              <li key={i}>
                 <h3>{e.t}</h3>
                 <p>{e.d}</p>
               </li>
@@ -559,12 +561,13 @@ function Sofra() {
 }
 
 function Hediye() {
+  const { t } = useI18n();
   return (
     <section aria-labelledby="hediye-baslik" className="es-hediye" id="hediye">
       <picture>
         <source media="(max-width: 760px)" srcSet="/assets/img/kutu-960.webp" />
         <img
-          alt="Krem ipek döşeli bordo kutuda duran nar biçimli Eshki şişesi"
+          alt={t.hediye.alt}
           decoding="async"
           loading="lazy"
           sizes="100vw"
@@ -575,14 +578,11 @@ function Hediye() {
       <div className="es-wrap es-hediye__wrap">
         <div className="es-hediye__copy">
           <h2 className="es-h2" id="hediye-baslik">
-            Sıradan bir paket yakışmazdı.
+            {t.hediye.title}
           </h2>
-          <p className="es-lede">
-            Eshki, el yapımı nar biçimli şişesinde ve özel kutusunda gelir. Teslimat adresine sevdiğinizi yazın, siparişe bir
-            hediye notu ekleyin.
-          </p>
+          <p className="es-lede">{t.hediye.lede}</p>
           <a className="es-cta-serif" href="#nar-sise">
-            Nar Şişe'yi seç <span aria-hidden="true">→</span>
+            {t.hediye.cta} <span aria-hidden="true" className="es-arrow">→</span>
           </a>
         </div>
       </div>
@@ -591,80 +591,39 @@ function Hediye() {
 }
 
 function Hikaye() {
+  const { t } = useI18n();
   return (
     <section aria-labelledby="hikaye-baslik" className="es-hikaye" id="hikaye">
       <div className="es-wrap es-hikaye__grid">
         <div className="es-hikaye__text">
           <h2 className="es-h2" id="hikaye-baslik">
-            Her şey, özlediğimiz bir lezzetin <em>peşine düşmemizle</em> başladı.
+            {t.hikaye.titleBefore}
+            <em>{t.hikaye.titleEm}</em>
+            {t.hikaye.titleAfter}
           </h2>
-          <p className="es-hikaye__statement">
-            Sofralarımıza gelen nar ekşilerinde çocukluğumuzdan hatırladığımız tadı bulamayınca, eskisini aramaya koyulduk:
-            Maraş'ta narların birlikte ayıklandığı, kazanların başında saatler geçirildiği günlerin nar ekşisini.
-          </p>
-          <p className="es-lede">
-            Bu işe bir marka kurmak için değil, kendimiz için başladık. Yıllarca üretimimizi butik tuttuk; acele etmeden,
-            kendimiz için nasıl yapıyorsak öyle. Eshki, Kahramanmaraş'ta {CONTACT.company}'nın tescilli markasıdır ve
-            adını yörenin söyleyişinden, eşki'den alır.
-          </p>
-          <p className="es-imza">
-            Biz kendi çocukluğumuzun lezzetini ararken başladık. Şimdi sizi de o günlere götürmek istiyoruz.
-          </p>
+          <p className="es-hikaye__statement">{t.hikaye.statement}</p>
+          <p className="es-lede">{t.hikaye.lede(CONTACT.company)}</p>
+          <p className="es-imza">{t.hikaye.signature}</p>
           <dl className="es-gercekler">
-            <div>
-              <i aria-hidden="true" className="es-ikon es-ikon--nar" />
-              <dt>Menşe</dt>
-              <dd>Akdeniz ve Güneydoğu Anadolu</dd>
-            </div>
-            <div>
-              <i aria-hidden="true" className="es-ikon es-ikon--muhur" />
-              <dt>Üretim</dt>
-              <dd>Kahramanmaraş</dd>
-            </div>
-            <div>
-              <i aria-hidden="true" className="es-ikon es-ikon--damla" />
-              <dt>İçindekiler</dt>
-              <dd>Nar. Katkısız, koruyucusuz, ilave şekersiz</dd>
-            </div>
-            <div>
-              <i aria-hidden="true" className="es-ikon es-ikon--atessiz" />
-              <dt>Yöntem</dt>
-              <dd>Isıl işlem görmeden, soğuk vakum sistemiyle</dd>
-            </div>
+            {t.hikaye.facts.map((fact) => (
+              <div key={fact.icon}>
+                <i aria-hidden="true" className={`es-ikon es-ikon--${fact.icon}`} />
+                <dt>{fact.t}</dt>
+                <dd>{fact.d}</dd>
+              </div>
+            ))}
           </dl>
         </div>
         <figure className="es-hikaye__img es-filet">
-          <img
-            alt="Nar biçimli şişenin taç biçimli boynu, mantar tıpası ve altın rengi püskülü"
-            decoding="async"
-            loading="lazy"
-            src="/assets/img/boyun-1200.webp"
-          />
+          <img alt={t.hikaye.alt} decoding="async" loading="lazy" src="/assets/img/boyun-1200.webp" />
         </figure>
       </div>
     </section>
   );
 }
 
-const KURALLAR = [
-  {
-    icon: "kargo",
-    t: "Kargo",
-    d: "Ürünlerimiz özel kutularında gönderilir. Hafta içi 15:00'e kadar verilen siparişler aynı gün kargoya verilir; 15:00'ten sonrakiler bir sonraki gün, hafta sonu siparişleri pazartesi yola çıkar. Kargo ücreti varsa ödeme adımında toplam tutarda gösterilir.",
-  },
-  {
-    icon: "muhur",
-    t: "Güvenli ödeme",
-    d: "Ödemenizi PayTR güvencesiyle kredi veya banka kartınızla yaparsınız; kart bilgileriniz bize ulaşmaz. Siparişiniz ödeme onayıyla birlikte hazırlanmaya başlar.",
-  },
-  {
-    icon: "hediye",
-    t: "Hediye",
-    d: "Teslimat adresine sevdiğinizi yazın, siparişe bir hediye notu ekleyin.",
-  },
-];
-
 function CopyPhone() {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -680,22 +639,24 @@ function CopyPhone() {
       }}
       type="button"
     >
-      {copied ? "Kopyalandı" : "Kopyala"}
+      {copied ? t.siparis.copied : t.siparis.copy}
     </button>
   );
 }
 
 function Siparis() {
+  const { t } = useI18n();
   return (
     <section aria-labelledby="siparis-baslik" className="es-siparis" id="siparis">
       <div className="es-wrap es-siparis__grid">
         <div>
           <h2 className="es-h2" id="siparis-baslik">
-            Sipariş ve teslimat
+            {t.siparis.title}
           </h2>
+          {t.shipNotice ? <p className="es-siparis__note">{t.shipNotice}</p> : null}
           <ul className="es-kurallar">
-            {KURALLAR.map((k) => (
-              <li key={k.t}>
+            {t.siparis.rules.map((k) => (
+              <li key={k.icon}>
                 <i aria-hidden="true" className={`es-ikon es-ikon--${k.icon}`} />
                 <div>
                   <h3>{k.t}</h3>
@@ -706,21 +667,23 @@ function Siparis() {
           </ul>
         </div>
         <div className="es-iletisim">
-          <p className="es-iletisim__lead">Telefonla sipariş</p>
+          <p className="es-iletisim__lead">{t.siparis.phoneLead}</p>
           <p className="es-iletisim__phone">
-            <a href={CONTACT.phoneHref}>{CONTACT.phoneDisplay}</a>
+            <a dir="ltr" href={CONTACT.phoneHref}>
+              {CONTACT.phoneDisplay}
+            </a>
             <CopyPhone />
           </p>
           <dl className="es-meta">
-            <dt>E-posta</dt>
+            <dt>{t.siparis.email}</dt>
             <dd>{CONTACT.email}</dd>
-            <dt>Adres</dt>
+            <dt>{t.siparis.address}</dt>
             <dd>
               {CONTACT.company}, {CONTACT.address}
             </dd>
           </dl>
           <a className="es-ext" href={CONTACT.trendyol} rel="noopener" target="_blank">
-            Trendyol mağazası <span aria-hidden="true">↗</span>
+            {t.siparis.trendyol} <span aria-hidden="true">↗</span>
           </a>
         </div>
       </div>
@@ -731,26 +694,29 @@ function Siparis() {
 const SELLER_INFO = legalInfo.seller as Record<string, string>;
 
 function SiteFooter() {
+  const { t } = useI18n();
+  const nav = useNav();
   return (
     <footer className="es-footer">
       <div className="es-wrap es-footer__grid">
         <div>
           <p className="es-wordmark es-wordmark--footer">Eshki</p>
-          <p className="es-footer__line">Aynı toprakların aynı lezzeti.</p>
+          <p className="es-footer__line">{t.footer.tagline}</p>
         </div>
-        <nav aria-label="Alt menü" className="es-footer__nav">
-          {NAV.map((item) => (
+        <nav aria-label={t.nav.footerAria} className="es-footer__nav">
+          {nav.map((item) => (
             <a href={item.href} key={item.href}>
               {item.label}
             </a>
           ))}
-          <a href="#siparis">Sipariş ve teslimat</a>
-          <a href="/on-bilgilendirme/">Ön bilgilendirme formu</a>
-          <a href="/mesafeli-satis-sozlesmesi/">Mesafeli satış sözleşmesi</a>
-          <a href="/iade-ve-cayma/">İade ve cayma</a>
-          <a href="/kvkk/">KVKK aydınlatma metni</a>
+          <a href="#siparis">{t.nav.siparis}</a>
+          {(Object.keys(t.legalLinks) as (keyof typeof t.legalLinks)[]).map((slug) => (
+            <a href={localePath("tr", slug)} hrefLang="tr" key={slug}>
+              {t.legalLinks[slug]}
+            </a>
+          ))}
         </nav>
-        <nav aria-label="Sosyal medya" className="es-footer__nav">
+        <nav aria-label={t.nav.socialAria} className="es-footer__nav">
           <a href={CONTACT.instagram} rel="noopener" target="_blank">
             Instagram
           </a>
@@ -770,47 +736,71 @@ function SiteFooter() {
             {SELLER_INFO.vergi} · MERSİS {SELLER_INFO.mersis} · {SELLER_INFO.sicil}
           </span>
           <span>
-            <a href={`tel:${SELLER_INFO.telefon.replace(/\s/g, "")}`}>{SELLER_INFO.telefon}</a> ·{" "}
+            <a dir="ltr" href={`tel:${SELLER_INFO.telefon.replace(/\s/g, "")}`}>
+              {SELLER_INFO.telefon}
+            </a>{" "}
+            ·{" "}
             <a href={`mailto:${SELLER_INFO.eposta}`}>{SELLER_INFO.eposta}</a>
           </span>
-          {SELLER_INFO.etbis ? <span>ETBİS kayıt: {SELLER_INFO.etbis}</span> : null}
+          {SELLER_INFO.etbis ? (
+            <span>
+              {t.footer.etbis}: {SELLER_INFO.etbis}
+            </span>
+          ) : null}
         </address>
-        <p>© {new Date().getFullYear()} {CONTACT.company}. Eshki tescilli bir markadır.</p>
+        <p>{t.footer.rights(new Date().getFullYear(), CONTACT.company)}</p>
       </div>
     </footer>
   );
 }
 
-const STRUCTURED_DATA = JSON.stringify({
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "Organization",
-      name: "Eshki",
-      legalName: CONTACT.company,
-      email: CONTACT.email,
-      telephone: "+90 344 606 06 46",
-      address: { "@type": "PostalAddress", streetAddress: CONTACT.streetAddress, addressLocality: CONTACT.district, addressRegion: "Kahramanmaraş", addressCountry: "TR" },
-      sameAs: [CONTACT.instagram, CONTACT.facebook, CONTACT.x],
-    },
-    ...ALL_VARIANTS.map((v) => ({
-      "@type": "Product",
-      name: `Eshki Nar Ekşisi, ${v.lineName} ${v.grams} g`,
-      sku: v.sku,
-      brand: { "@type": "Brand", name: "Eshki" },
-      description: "Yüzde yüz doğal nar ekşisi. İçindekiler: nar. Katkısız, koruyucusuz, ilave şekersiz.",
-      offers: { "@type": "Offer", price: v.price.toFixed(2), priceCurrency: "TRY", availability: "https://schema.org/InStock" },
-    })),
-  ],
-});
+function structuredData(locale: Locale): string {
+  const d = DICTS[locale];
+  return JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        name: "Eshki",
+        legalName: CONTACT.company,
+        email: CONTACT.email,
+        telephone: "+90 344 606 06 46",
+        address: {
+          "@type": "PostalAddress",
+          streetAddress: CONTACT.streetAddress,
+          addressLocality: CONTACT.district,
+          addressRegion: "Kahramanmaraş",
+          addressCountry: "TR",
+        },
+        sameAs: [CONTACT.instagram, CONTACT.facebook, CONTACT.x],
+      },
+      ...ALL_VARIANTS.map((v) => ({
+        "@type": "Product",
+        name: `Eshki ${d.meta.productName}, ${d.products[v.line].name} ${v.grams} g`,
+        sku: v.sku,
+        brand: { "@type": "Brand", name: "Eshki" },
+        description: d.meta.productDescription,
+        offers: { "@type": "Offer", price: v.price.toFixed(2), priceCurrency: "TRY", availability: "https://schema.org/InStock" },
+      })),
+    ],
+  });
+}
 
-export function EshkiHome() {
+export function EshkiHome({ locale = "tr" }: { locale?: Locale }) {
+  return (
+    <I18nProvider locale={locale}>
+      <HomeInner locale={locale} />
+    </I18nProvider>
+  );
+}
+
+function HomeInner({ locale }: { locale: Locale }) {
   return (
     <CartProvider>
       <div className="es-home" id="top">
         <SiteHeader />
         <main>
-          <ScrollScrub className="es-film" scenes={SCENES} theme={scrollScrubTheme} />
+          <ScrollScrub className="es-film" key={locale} scenes={SCENES[locale]} theme={scrollScrubTheme} />
           <Olcu />
           <Koleksiyon />
           <Atolye />
@@ -822,8 +812,9 @@ export function EshkiHome() {
         </main>
         <SiteFooter />
         <CartDrawer />
+        <LangSuggest />
       </div>
-      <script dangerouslySetInnerHTML={{ __html: STRUCTURED_DATA }} type="application/ld+json" />
+      <script dangerouslySetInnerHTML={{ __html: structuredData(locale) }} type="application/ld+json" />
     </CartProvider>
   );
 }

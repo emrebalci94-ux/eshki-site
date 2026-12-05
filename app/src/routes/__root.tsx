@@ -3,6 +3,7 @@ import {
   Outlet,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
@@ -15,6 +16,12 @@ import { reportHiggsfieldError } from "../lib/higgsfield-error-reporting";
 // Editing it via the app settings UI rewrites this file and redeploys the app.
 import appMetaJson from "../app-meta.json";
 import { FONT_STYLESHEET, THEME_COLOR } from "../site/brand";
+import { DICTS, LOCALE_META, localeFromPath, localePath } from "../site/i18n";
+
+function usePathLocale() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  return localeFromPath(pathname);
+}
 
 declare const __HF_DESIGN_INSPECTOR__: boolean;
 
@@ -111,13 +118,15 @@ function buildHead(meta: AppMeta) {
 }
 
 function NotFoundComponent() {
+  const locale = usePathLocale();
+  const t = DICTS[locale].notFound;
   return (
     <main className="es-empty">
       <p className="es-wordmark">Eshki</p>
-      <h1 className="es-h2">Bu sayfa bulunamadı.</h1>
-      <p className="es-lede">Aradığınız sayfa taşınmış ya da hiç olmamış olabilir.</p>
-      <a className="es-cta-line" href="/">
-        Ana sayfaya dön
+      <h1 className="es-h2">{t.title}</h1>
+      <p className="es-lede">{t.text}</p>
+      <a className="es-cta-line" href={localePath(locale)}>
+        {t.home}
       </a>
     </main>
   );
@@ -126,6 +135,8 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
+  const locale = usePathLocale();
+  const t = DICTS[locale].notFound;
   useEffect(() => {
     reportHiggsfieldError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
@@ -133,8 +144,8 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   return (
     <main className="es-empty">
       <p className="es-wordmark">Eshki</p>
-      <h1 className="es-h2">Sayfa yüklenemedi.</h1>
-      <p className="es-lede">Bir şeyler ters gitti. Sayfayı yenileyebilir ya da ana sayfaya dönebilirsiniz.</p>
+      <h1 className="es-h2">{t.errorTitle}</h1>
+      <p className="es-lede">{t.errorText}</p>
       <div className="es-empty__actions">
         <button
           className="es-checkout"
@@ -144,10 +155,10 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
           }}
           type="button"
         >
-          Yeniden dene
+          {DICTS[locale].common.retry}
         </button>
-        <a className="es-cta-line" href="/">
-          Ana sayfaya dön
+        <a className="es-cta-line" href={localePath(locale)}>
+          {t.home}
         </a>
       </div>
     </main>
@@ -164,8 +175,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
+  const locale = usePathLocale();
   return (
-    <html lang="tr" data-theme="default-dark" style={{ colorScheme: "dark" }}>
+    <html dir={LOCALE_META[locale].dir} lang={locale} data-theme="default-dark" style={{ colorScheme: "dark" }}>
       {/* Marketplace apps are permanently dark: data-theme is pinned on <html>
           above. Do not add quanta's bootstrapScript/ThemeController, a theme
           toggle, or a light mode. */}

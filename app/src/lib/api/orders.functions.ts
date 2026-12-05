@@ -52,6 +52,8 @@ export interface AdminOrder {
   kdv: KdvRow[];
   packedAt: string;
   packedBy: string;
+  /** Siparişin verildiği site dili (tr, en, ar, it, fr). */
+  lang?: string;
   events: JobEvent[];
 }
 
@@ -85,6 +87,9 @@ export interface AdminRequest {
   quantity: string;
   products: string[];
   customizations: string[];
+  occasions?: string[];
+  /** Formun doldurulduğu site dili. */
+  lang?: string;
   deadline: string;
   message: string;
   files: { name: string; size: number; type: string }[];
@@ -244,6 +249,7 @@ export interface CheckoutInput {
   items: { sku: string; qty: number }[];
   contract: boolean;
   website?: string;
+  lang?: string;
 }
 
 export interface CheckoutStarted {

@@ -9,6 +9,8 @@ import {
   type OrderStatus,
 } from "@/lib/api/orders.functions";
 import { formatTL } from "./catalog";
+
+const LANG_NAMES: Record<string, string> = { en: "İngilizce", ar: "Arapça", it: "İtalyanca", fr: "Fransızca" };
 import { printOrders } from "./panel-print";
 import {
   cargoLabel,
@@ -431,6 +433,12 @@ function OrderDetail({
           <>
             <dt>Hediye notu</dt>
             <dd>{o.giftNote || "Not eklenmedi"}</dd>
+          </>
+        ) : null}
+        {o.lang && o.lang !== "tr" ? (
+          <>
+            <dt>Sipariş dili</dt>
+            <dd>{LANG_NAMES[o.lang] ?? o.lang.toUpperCase()} · müşteriyle bu dilde iletişim kurun</dd>
           </>
         ) : null}
         {o.packedAt ? (

@@ -3,26 +3,73 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { ApiError, approveQuote, getQuote, payQuote, type PublicQuote } from "@/lib/api/orders.functions";
 import { CONTACT } from "./brand";
 import { loadResizer } from "./cart";
-import { formatTL } from "./catalog";
+import { I18nProvider, LANG_STORAGE_KEY, LOCALES, LOCALE_META, isLocale, useI18n, type Locale } from "./i18n";
 
-function dayLabel(ymd: string): string {
-  const d = new Date(`${ymd.slice(0, 10)}T12:00:00`);
-  return Number.isNaN(d.getTime()) ? ymd : d.toLocaleDateString("tr-TR", { dateStyle: "long" });
+function errorText(code: string, errors: Record<string, string | ((phone: string) => string)>): string {
+  const e = errors[code] ?? errors.generic;
+  return typeof e === "function" ? e(CONTACT.phoneDisplay) : e;
 }
-
-const ERRORS: Record<string, string> = {
-  INVALID_EMAIL: "E-posta adresini kontrol edin; Türkçe karakter kullanmayın.",
-  INVALID_TAX_NO: "Vergi numarası 10, T.C. kimlik numarası 11 haneli olmalı.",
-  EXPIRED: "Bu teklifin geçerlilik süresi dolmuş. Güncel teklif için bizi arayın.",
-  ALREADY_DONE: "Bu teklif zaten onaylanmış.",
-  HAVALE_NOT_CONFIGURED: "Havale bilgileri henüz eklenmedi; lütfen kartla ödeyin ya da bizi arayın.",
-  PAYMENT_NOT_CONFIGURED: "Kartla ödeme şu anda kapalı; lütfen havaleyi seçin ya da bizi arayın.",
-  INVALID: "Lütfen tüm alanları doldurun.",
-};
 
 type Phase = "yukleniyor" | "yok" | "teklif" | "odeme";
 
+/** The quote page is one static page; its language is chosen in the browser (?dil=en or the saved choice). */
 export function TeklifPage() {
+  const [locale, setLocale] = useState<Locale>("tr");
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get("dil");
+    let saved: string | null = null;
+    try {
+      saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    const pick = isLocale(fromUrl) ? fromUrl : isLocale(saved) ? saved : "tr";
+    setLocale(pick);
+  }, []);
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.documentElement.dir = LOCALE_META[locale].dir;
+  }, [locale]);
+  const choose = (l: Locale) => {
+    setLocale(l);
+    try {
+      window.localStorage.setItem(LANG_STORAGE_KEY, l);
+    } catch {
+      // ignore
+    }
+  };
+  return (
+    <I18nProvider locale={locale}>
+      <TeklifInner onLocale={choose} />
+    </I18nProvider>
+  );
+}
+
+function QuoteLangs({ onLocale }: { onLocale: (l: Locale) => void }) {
+  const { locale, t } = useI18n();
+  return (
+    <nav aria-label={t.lang.label} className="es-lang-row es-teklif-page__langs">
+      {LOCALES.map((l) => (
+        <button
+          aria-current={l === locale ? "true" : undefined}
+          className="es-lang__item"
+          key={l}
+          lang={l}
+          onClick={() => onLocale(l)}
+          type="button"
+        >
+          {LOCALE_META[l].native}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+function TeklifInner({ onLocale }: { onLocale: (l: Locale) => void }) {
+  const { t, f } = useI18n();
+  const T = t.teklif;
+  const formatTL = f.tl;
+  const dayLabel = f.date;
   const [token, setToken] = useState("");
   const [preview, setPreview] = useState(false);
   const [q, setQ] = useState<PublicQuote | null>(null);
@@ -103,7 +150,7 @@ export function TeklifPage() {
     event.preventDefault();
     const f = new FormData(event.currentTarget);
     if (!f.get("accept")) {
-      setError("Onaylamak için kutucuğu işaretleyin.");
+      setError(T.tickBox);
       return;
     }
     setBusy(true);
@@ -130,7 +177,7 @@ export function TeklifPage() {
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "";
       const reason = e instanceof ApiError && e.reason ? ` (${e.reason})` : "";
-      setError((ERRORS[code] ?? `İşlem şu anda tamamlanamadı. Lütfen yeniden deneyin ya da ${CONTACT.phoneDisplay} numarasını arayın.`) + reason);
+      setError(errorText(code, T.errors) + reason);
       if (code === "ALREADY_DONE") void load(token, false);
     } finally {
       setBusy(false);
@@ -149,7 +196,7 @@ export function TeklifPage() {
       }
     } catch (e) {
       const reason = e instanceof ApiError && e.reason ? ` (${e.reason})` : "";
-      setError(`Ödeme başlatılamadı.${reason}`);
+      setError(`${T.payFailed}${reason}`);
     } finally {
       setBusy(false);
     }
@@ -158,7 +205,7 @@ export function TeklifPage() {
   if (phase === "yukleniyor") {
     return (
       <main className="es-teklif-page">
-        <p className="es-teklif-page__msg">Teklif yükleniyor…</p>
+        <p className="es-teklif-page__msg">{T.loading}</p>
       </main>
     );
   }
@@ -167,8 +214,8 @@ export function TeklifPage() {
       <main className="es-teklif-page">
         <div className="es-teklif-page__doc">
           <p className="es-teklif-page__brand">Eshki</p>
-          <h1>Teklif bulunamadı</h1>
-          <p>Bağlantı eksik ya da teklif geri çekilmiş olabilir. Lütfen bize ulaşın: {CONTACT.phoneDisplay}</p>
+          <h1>{T.notFoundTitle}</h1>
+          <p>{T.notFoundText(CONTACT.phoneDisplay)}</p>
         </div>
       </main>
     );
@@ -179,7 +226,8 @@ export function TeklifPage() {
 
   return (
     <main className="es-teklif-page">
-      {preview ? <p className="es-teklif-page__preview">Önizleme · firma bu sayfayı teklif gönderildikten sonra görür</p> : null}
+      <QuoteLangs onLocale={onLocale} />
+      {preview ? <p className="es-teklif-page__preview">{T.preview}</p> : null}
       <article className="es-teklif-page__doc">
         <header className="es-teklif-page__head">
           <div>
@@ -187,18 +235,22 @@ export function TeklifPage() {
             <p className="es-teklif-page__muted">{seller.unvan}</p>
             <p className="es-teklif-page__muted">{seller.adres}</p>
             <p className="es-teklif-page__muted">
-              {seller.telefon} · {seller.eposta} · Vergi: {seller.vergi}
+              <span dir="ltr">{seller.telefon}</span> · {seller.eposta} · {T.tax}: {seller.vergi}
             </p>
           </div>
           <div className="es-teklif-page__meta">
-            <h1>Fiyat teklifi</h1>
+            <h1>{T.title}</h1>
             <p>{q.quoteNo}</p>
-            <p className="es-teklif-page__muted">Tarih: {dayLabel(q.createdAt)}</p>
-            <p className="es-teklif-page__muted">Geçerlilik: {dayLabel(q.validUntil)}</p>
+            <p className="es-teklif-page__muted">
+              {T.date}: {dayLabel(q.createdAt)}
+            </p>
+            <p className="es-teklif-page__muted">
+              {T.validity}: {dayLabel(q.validUntil)}
+            </p>
           </div>
         </header>
         <section className="es-teklif-page__to">
-          <p className="es-teklif-page__cap">Sayın</p>
+          <p className="es-teklif-page__cap">{T.dear}</p>
           <p>
             <strong>{q.company}</strong>
           </p>
@@ -207,59 +259,59 @@ export function TeklifPage() {
         <table className="es-teklif-page__table">
           <thead>
             <tr>
-              <th>Kalem</th>
-              <th className="r">Adet</th>
-              <th className="r">Birim fiyat</th>
-              <th className="r">KDV</th>
-              <th className="r">Tutar</th>
+              <th>{T.item}</th>
+              <th className="r">{T.qty}</th>
+              <th className="r">{T.unitPrice}</th>
+              <th className="r">{T.vat}</th>
+              <th className="r">{T.amount}</th>
             </tr>
           </thead>
           <tbody>
             {q.lines.map((l, i) => (
               <tr key={i}>
                 <td>{l.name}</td>
-                <td className="r">{l.qty.toLocaleString("tr-TR")}</td>
+                <td className="r">{f.int(l.qty)}</td>
                 <td className="r">{formatTL(l.unit)}</td>
-                <td className="r">%{l.kdv}</td>
+                <td className="r">{f.pct(l.kdv)}</td>
                 <td className="r">{formatTL(l.unit * l.qty)}</td>
               </tr>
             ))}
             {q.shipping > 0 ? (
               <tr>
-                <td>Kargo / teslimat</td>
+                <td>{T.shipping}</td>
                 <td className="r">1</td>
                 <td className="r">{formatTL(q.shipping)}</td>
-                <td className="r">%{q.shippingKdv}</td>
+                <td className="r">{f.pct(q.shippingKdv)}</td>
                 <td className="r">{formatTL(q.shipping)}</td>
               </tr>
             ) : null}
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={4}>Ara toplam (KDV hariç)</td>
+              <td colSpan={4}>{T.subtotal}</td>
               <td className="r">{formatTL(q.subtotal)}</td>
             </tr>
             {q.kdvBreakdown.map((k) => (
               <tr key={k.rate}>
                 <td colSpan={4}>
-                  KDV %{k.rate} <span className="es-teklif-page__muted">(matrah {formatTL(k.base)})</span>
+                  {T.vatRow(k.rate)} <span className="es-teklif-page__muted">{T.vatBase(formatTL(k.base))}</span>
                 </td>
                 <td className="r">{formatTL(k.kdv)}</td>
               </tr>
             ))}
             <tr className="total">
-              <td colSpan={4}>Genel toplam</td>
+              <td colSpan={4}>{T.grandTotal}</td>
               <td className="r">{formatTL(q.total)}</td>
             </tr>
           </tfoot>
         </table>
         {q.note ? <p className="es-teklif-page__note">{q.note}</p> : null}
         <p className="es-teklif-page__muted es-teklif-page__small">
-          Bu teklif {dayLabel(q.validUntil)} tarihine kadar geçerlidir. Teslim takvimi, tasarım ve ödeme onayından sonra kesinleşir.
+          {T.validUntil(dayLabel(q.validUntil))}
         </p>
         <div className="es-teklif-page__print">
           <button className="es-panel__btn" onClick={() => window.print()} type="button">
-            Yazdır / PDF olarak kaydet
+            {T.print}
           </button>
         </div>
       </article>
@@ -267,105 +319,108 @@ export function TeklifPage() {
       <section className="es-teklif-page__action">
         {q.status === "odendi" || q.payment === "odendi" ? (
           <div className="es-teklif-page__done">
-            <h2>Teşekkür ederiz</h2>
-            <p>Ödemeniz alındı. Üretim ve teslim planını paylaşmak için kısa süre içinde sizinle iletişime geçeceğiz.</p>
+            <h2>{T.thanks}</h2>
+            <p>{T.paidText}</p>
           </div>
         ) : q.status === "iptal" ? (
-          <p className="es-teklif-page__msg">Bu teklif geri çekildi. Güncel teklif için {CONTACT.phoneDisplay} numarasını arayabilirsiniz.</p>
+          <p className="es-teklif-page__msg">{T.cancelled(CONTACT.phoneDisplay)}</p>
         ) : q.expired ? (
-          <p className="es-teklif-page__msg">Bu teklifin geçerlilik süresi doldu. Güncel teklif için {CONTACT.phoneDisplay} numarasını arayabilirsiniz.</p>
+          <p className="es-teklif-page__msg">{T.expiredText(CONTACT.phoneDisplay)}</p>
         ) : q.status === "onaylandi" && q.paymentMethod === "havale" ? (
           <div className="es-teklif-page__done">
-            <h2>Teklif onaylandı</h2>
-            <p>Ödemeyi aşağıdaki hesaba havale/EFT ile yapabilirsiniz. Açıklama kısmına teklif numarasını yazmanız yeterli.</p>
+            <h2>{T.approved}</h2>
+            <p>{T.transferText}</p>
             {q.bank ? (
               <dl className="es-teklif-page__bank">
-                <dt>Banka</dt>
+                <dt>{T.bank}</dt>
                 <dd>{q.bank.bank}</dd>
-                <dt>Hesap adı</dt>
+                <dt>{T.holder}</dt>
                 <dd>{q.bank.holder}</dd>
                 <dt>IBAN</dt>
-                <dd className="es-num">{q.bank.iban.replace(/(.{4})/g, "$1 ").trim()}</dd>
-                <dt>Tutar</dt>
+                <dd className="es-num" dir="ltr">
+                  {q.bank.iban.replace(/(.{4})/g, "$1 ").trim()}
+                </dd>
+                <dt>{T.amount}</dt>
                 <dd>{formatTL(q.total)}</dd>
-                <dt>Açıklama</dt>
+                <dt>{T.reference}</dt>
                 <dd>{q.quoteNo}</dd>
               </dl>
             ) : null}
-            <p className="es-teklif-page__muted">Ödemeniz hesabımıza geçince size e-postayla bilgi vereceğiz.</p>
+            <p className="es-teklif-page__muted">{T.transferAfter}</p>
           </div>
         ) : phase === "odeme" && iframeToken ? (
           <div className="es-teklif-page__pay">
-            <h2>Kartla ödeme · {formatTL(q.total)}</h2>
-            {q.testMode ? <p className="es-teklif-page__muted">Test modu: kartınızdan gerçek tutar çekilmez.</p> : null}
+            <h2>{T.cardPay(formatTL(q.total))}</h2>
+            {q.testMode ? <p className="es-teklif-page__muted">{T.testMode}</p> : null}
             <iframe
               className="es-teklif-page__iframe"
               id="paytriframe"
               ref={iframeRef}
               src={`https://www.paytr.com/odeme/guvenli/${iframeToken}`}
-              title="PayTR güvenli ödeme"
+              title={t.cart.paytrTitle}
             />
           </div>
         ) : q.status === "onaylandi" && q.paymentMethod === "kart" ? (
           <div className="es-teklif-page__done">
-            <h2>Teklif onaylandı</h2>
+            <h2>{T.approved}</h2>
             <p>
-              {q.payment === "basarisiz" ? "Son ödeme denemesi tamamlanmadı. " : ""}Kartla ödemeyi tamamlamak için devam edin.
+              {q.payment === "basarisiz" ? T.lastFailed : ""}
+              {T.continueCard}
             </p>
             <button className="es-checkout" disabled={busy} onClick={() => void onPay()} type="button">
-              {busy ? "Açılıyor" : `Kartla öde · ${formatTL(q.total)}`}
+              {busy ? T.opening : T.payByCard(formatTL(q.total))}
             </button>
             {error ? <p className="es-field__err">{error}</p> : null}
           </div>
         ) : canApprove ? (
           <form className="es-teklif-page__form" onSubmit={onApprove}>
-            <h2>Teklifi onaylayın</h2>
-            <p className="es-teklif-page__muted">Fatura bu bilgilerle kesilir.</p>
+            <h2>{T.approveTitle}</h2>
+            <p className="es-teklif-page__muted">{T.invoiceNote}</p>
             <div className="es-teklif-page__fields">
               <div className="es-field">
-                <label htmlFor="t-name">Onaylayan ad soyad</label>
+                <label htmlFor="t-name">{T.approverName}</label>
                 <input autoComplete="name" defaultValue={q.contactName} id="t-name" name="name" required type="text" />
               </div>
               <div className="es-field">
-                <label htmlFor="t-email">E-posta</label>
-                <input autoComplete="email" defaultValue={q.email} id="t-email" name="email" required type="email" />
+                <label htmlFor="t-email">{T.email}</label>
+                <input autoComplete="email" defaultValue={q.email} dir="ltr" id="t-email" name="email" required type="email" />
               </div>
               <div className="es-field es-teklif-page__wide">
-                <label htmlFor="t-unvan">Fatura ünvanı</label>
+                <label htmlFor="t-unvan">{T.invoiceTitle}</label>
                 <input defaultValue={q.company} id="t-unvan" name="unvan" required type="text" />
               </div>
               <div className="es-field">
-                <label htmlFor="t-vd">Vergi dairesi</label>
+                <label htmlFor="t-vd">{T.taxOffice}</label>
                 <input id="t-vd" name="vergiDairesi" required type="text" />
               </div>
               <div className="es-field">
-                <label htmlFor="t-vn">Vergi no / T.C. kimlik no</label>
+                <label htmlFor="t-vn">{T.taxNo}</label>
                 <input id="t-vn" inputMode="numeric" maxLength={11} name="vergiNo" required type="text" />
               </div>
               <div className="es-field es-teklif-page__wide">
-                <label htmlFor="t-adres">Fatura adresi</label>
+                <label htmlFor="t-adres">{T.invoiceAddress}</label>
                 <textarea id="t-adres" name="adres" required rows={3} />
               </div>
             </div>
             <fieldset className="es-teklif-page__methods">
-              <legend>Ödeme yöntemi</legend>
+              <legend>{T.method}</legend>
               {q.cardReady ? (
                 <label className="es-check">
                   <input checked={method === "kart"} name="method" onChange={() => setMethod("kart")} type="radio" />
-                  <span>Kredi / banka kartı (PayTR güvencesiyle, hemen)</span>
+                  <span>{T.methodCard}</span>
                 </label>
               ) : null}
               {q.havaleReady ? (
                 <label className="es-check">
                   <input checked={method === "havale"} name="method" onChange={() => setMethod("havale")} type="radio" />
-                  <span>Havale / EFT (hesap bilgileri onaydan sonra gösterilir)</span>
+                  <span>{T.methodTransfer}</span>
                 </label>
               ) : null}
             </fieldset>
             <label className="es-check">
               <input name="accept" type="checkbox" />
               <span>
-                {q.quoteNo} numaralı teklifi, {formatTL(q.total)} (KDV dahil) tutar ve yukarıdaki koşullarla onaylıyorum.
+                {T.acceptText(q.quoteNo, formatTL(q.total))}
               </span>
             </label>
             {error ? (
@@ -374,11 +429,13 @@ export function TeklifPage() {
               </p>
             ) : null}
             <button className="es-checkout" disabled={busy} type="submit">
-              {busy ? "Gönderiliyor" : method === "kart" ? "Onayla ve kartla öde" : "Onayla"}
+              {busy ? t.common.sending : method === "kart" ? T.approveAndPay : T.approve}
             </button>
           </form>
         ) : preview ? null : (
-          <p className="es-teklif-page__msg">Sorularınız için {CONTACT.phoneDisplay} · {CONTACT.email}</p>
+          <p className="es-teklif-page__msg">
+            {T.contactLine} <span dir="ltr">{CONTACT.phoneDisplay}</span> · {CONTACT.email}
+          </p>
         )}
       </section>
     </main>

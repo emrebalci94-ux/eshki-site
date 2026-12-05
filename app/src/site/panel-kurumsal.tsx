@@ -12,6 +12,8 @@ import { TALEP_DURUMLARI, type TalepDurumu } from "./kurumsal-options";
 import { TeklifBolumu } from "./panel-teklif";
 import { istRanges } from "./panel-utils";
 
+const LANG_NAMES: Record<string, string> = { en: "İngilizce", ar: "Arapça", it: "İtalyanca", fr: "Fransızca" };
+
 /** Takip zamanı gelmiş (bugün ya da geçmiş) ve henüz kapanmamış talep. */
 export function followUpDue(r: AdminRequest, today = istRanges().today): boolean {
   return Boolean(r.followUp) && r.followUp <= today && r.status !== "anlasildi" && r.status !== "kapandi";
@@ -335,10 +337,22 @@ export function KurumsalTalepler({
                               <dd>{r.city}</dd>
                             </>
                           ) : null}
-                          <dt>Şişe</dt>
+                          <dt>Şişe ve gramaj</dt>
                           <dd>{r.products.length > 0 ? r.products.join(", ") : "Belirtilmedi"}</dd>
                           <dt>Kişiselleştirme</dt>
                           <dd>{r.customizations.length > 0 ? r.customizations.join(", ") : "Belirtilmedi"}</dd>
+                          {r.occasions && r.occasions.length > 0 ? (
+                            <>
+                              <dt>Vesile</dt>
+                              <dd>{r.occasions.join(", ")}</dd>
+                            </>
+                          ) : null}
+                          {r.lang && r.lang !== "tr" ? (
+                            <>
+                              <dt>Form dili</dt>
+                              <dd>{LANG_NAMES[r.lang] ?? r.lang.toUpperCase()} · bu dilde iletişim kurun</dd>
+                            </>
+                          ) : null}
                           {r.deadline ? (
                             <>
                               <dt>Teslim tarihi</dt>

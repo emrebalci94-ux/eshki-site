@@ -112,6 +112,12 @@ function db(): PDO
     if (!isset($have['follow_up'])) {
         $pdo->exec('ALTER TABLE corporate_requests ADD COLUMN follow_up TEXT');
     }
+    if (!isset($have['occasions'])) {
+        $pdo->exec('ALTER TABLE corporate_requests ADD COLUMN occasions TEXT');
+    }
+    if (!isset($have['lang'])) {
+        $pdo->exec("ALTER TABLE corporate_requests ADD COLUMN lang TEXT NOT NULL DEFAULT 'tr'");
+    }
     $have = [];
     foreach ($pdo->query('PRAGMA table_info(products)')->fetchAll() as $col) {
         $have[$col['name']] = true;
@@ -151,6 +157,7 @@ function migrate_orders(PDO $pdo): void
         'shipping_kdv_rate' => 'INTEGER',
         'packed_at' => 'TEXT',
         'packed_by' => 'TEXT',
+        'lang' => "TEXT NOT NULL DEFAULT 'tr'",
     ];
     foreach ($add as $name => $type) {
         if (!isset($have[$name])) {
@@ -568,6 +575,9 @@ function send_new_order_notice(string $oid): void
     if ((string) $o['note'] !== '') {
         $lines[] = 'Müşteri notu: ' . $o['note'];
     }
+    if ((string) ($o['lang'] ?? 'tr') !== 'tr') {
+        $lines[] = 'Sipariş dili: ' . strtoupper((string) $o['lang']) . ' (müşteriyle bu dilde iletişim kurun)';
+    }
     $lines[] = '';
     $lines[] = 'Panel: https://eshki.com.tr/panel/';
     $subject = 'Yeni sipariş ' . $o['code'] . ' · ' . tl((int) $o['total_kurus']) . ((int) $o['test_payment'] === 1 ? ' (test)' : '');
@@ -635,7 +645,9 @@ function send_corporate_mails(string $code): void
     }
     $products = json_list((string) $r['products']);
     $custom = json_list((string) $r['customizations']);
+    $occasions = json_list((string) ($r['occasions'] ?? ''));
     $files = json_list((string) $r['files_json']);
+    $lang = (string) ($r['lang'] ?? 'tr');
 
     $to = notify_emails();
     if (count($to) > 0) {
@@ -654,6 +666,12 @@ function send_corporate_mails(string $code): void
         $l[] = 'Ürün: ' . (count($products) ? implode(', ', $products) : 'Belirtilmedi');
         if (count($custom)) {
             $l[] = 'Kişiselleştirme: ' . implode(', ', $custom);
+        }
+        if (count($occasions)) {
+            $l[] = 'Vesile: ' . implode(', ', $occasions);
+        }
+        if ($lang !== 'tr') {
+            $l[] = 'Form dili: ' . strtoupper($lang) . ' (müşteriyle bu dilde iletişim kurun)';
         }
         if ((string) $r['deadline'] !== '') {
             $l[] = 'Teslim tarihi: ' . $r['deadline'];
