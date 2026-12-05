@@ -18,10 +18,20 @@ try {
 if ($action === 'login') {
     $name = trim((string) ($data['name'] ?? ''));
     $password = (string) ($data['password'] ?? '');
+    // Kaba kuvvet denemelerine karşı: aynı isim ya da IP için 15 dakikada 8 hatalı denemeden sonra kilit.
+    $ip = client_ip();
+    $recent = $pdo->prepare("SELECT COUNT(*) FROM login_failures WHERE (name = ? OR ip = ?) AND at > datetime('now', '-15 minutes')");
+    $recent->execute([$name, $ip]);
+    if ((int) $recent->fetchColumn() >= 8) {
+        usleep(600000);
+        fail('LOCKED', 429);
+    }
     $stmt = $pdo->prepare('SELECT id, name, pass_hash FROM staff_users WHERE name = ? AND active = 1');
     $stmt->execute([$name]);
     $u = $stmt->fetch();
     if (!$u || $password === '' || !verify_panel_password($password, (string) $u['pass_hash'])) {
+        $pdo->prepare('INSERT INTO login_failures (name, ip) VALUES (?, ?)')->execute([mb_substr($name, 0, 60, 'UTF-8'), $ip]);
+        $pdo->exec("DELETE FROM login_failures WHERE at < datetime('now', '-1 day')");
         usleep(600000);
         fail('DENIED', 401);
     }

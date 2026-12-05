@@ -103,6 +103,7 @@ function db(): PDO
         id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now')),
         actor TEXT NOT NULL, action TEXT NOT NULL, detail TEXT)");
     $pdo->exec('CREATE INDEX IF NOT EXISTS order_events_ref_idx ON order_events (ref)');
+    $pdo->exec("CREATE TABLE IF NOT EXISTS login_failures (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL COLLATE NOCASE, ip TEXT, at TEXT NOT NULL DEFAULT (datetime('now')))");
     migrate_orders($pdo);
     $have = [];
     foreach ($pdo->query('PRAGMA table_info(corporate_requests)')->fetchAll() as $col) {

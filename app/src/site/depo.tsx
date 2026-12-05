@@ -274,7 +274,14 @@ function Login({ onLogin }: { onLogin: (token: string, name: string) => void }) 
       const res = await depoApi.login(String(f.get("name") ?? "").trim(), String(f.get("password") ?? ""));
       onLogin(res.token, res.name);
     } catch (e) {
-      setError(e instanceof ApiError && e.code === "DENIED" ? "İsim ya da şifre hatalı." : "Giriş yapılamadı, yeniden deneyin.");
+      const code = e instanceof ApiError ? e.code : "";
+      setError(
+        code === "DENIED"
+          ? "İsim ya da şifre hatalı."
+          : code === "LOCKED"
+            ? "Çok fazla hatalı deneme. 15 dakika sonra yeniden deneyin."
+            : "Giriş yapılamadı, yeniden deneyin.",
+      );
     } finally {
       setBusy(false);
     }
