@@ -2793,3 +2793,77 @@ html {
 @media print {
   html:has(.es-teklif-page), body:has(.es-teklif-page) { background: #fff !important; }
 }
+
+/* Depo ekranı (telefon, tablet, bilgisayar) */
+.es-depo { min-height: 100dvh; background: var(--es-kuyu); color: var(--es-ink); padding: 16px clamp(12px, 3vw, 32px) 80px; box-sizing: border-box; }
+.es-depo--login { display: grid; place-items: center; }
+.es-depo__login { width: min(380px, 100%); display: grid; gap: 16px; padding: 28px; border: 1px solid var(--es-line); background: var(--es-bordo); }
+.es-depo__brand { margin: 0; font-family: var(--es-serif); font-size: 1.6rem; font-style: italic; }
+.es-depo__muted { margin: 0; color: var(--es-muted); font-size: 0.86rem; }
+.es-depo__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; max-width: 1200px; margin: 0 auto 16px; }
+.es-depo__headbtns { display: flex; gap: 8px; }
+.es-depo__btn {
+  appearance: none; min-height: 44px; padding: 10px 16px; border: 1px solid var(--es-line); background: transparent;
+  color: var(--es-ink); font: inherit; font-size: 0.95rem; cursor: pointer;
+}
+.es-depo__btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.es-depo__btn--main { background: var(--es-altin); border-color: var(--es-altin); color: var(--es-kuyu); font-weight: 600; }
+.es-depo__link { appearance: none; background: none; border: 0; padding: 0; color: var(--es-altin); font: inherit; text-decoration: underline; cursor: pointer; }
+.es-depo__tabs { display: flex; gap: 8px; max-width: 1200px; margin: 0 auto 14px; overflow-x: auto; }
+.es-depo__tabs button {
+  flex: 1 0 auto; min-height: 48px; padding: 10px 16px; border: 1px solid var(--es-hair); background: transparent;
+  color: var(--es-kum); font: inherit; font-size: 1rem; cursor: pointer; display: inline-flex; gap: 10px; align-items: center; justify-content: center;
+}
+.es-depo__tabs button[aria-pressed="true"] { border-color: var(--es-altin); color: var(--es-ink); background: var(--es-bordo); }
+.es-depo__tabs small { min-width: 26px; padding: 2px 8px; border-radius: 12px; background: var(--es-hair); font-size: 0.85rem; }
+.es-depo__tabs button[aria-pressed="true"] small { background: var(--es-altin); color: var(--es-kuyu); }
+.es-depo__bulk, .es-depo__notice, .es-depo__error, .es-depo__empty, .es-depo__list { max-width: 1200px; margin-left: auto; margin-right: auto; }
+.es-depo__bulk { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.es-depo__notice { padding: 12px 14px; margin-bottom: 14px; border-left: 3px solid var(--es-altin); background: var(--es-bordo); }
+.es-depo__error { color: var(--es-altin); }
+.es-depo__empty { padding: 40px 0; text-align: center; color: var(--es-muted); }
+.es-depo__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 14px; }
+.es-job { display: grid; gap: 14px; align-content: start; padding: 18px; border: 1px solid var(--es-hair); background: var(--es-bordo); }
+.es-job[data-gift="true"] { border-color: var(--es-altin); }
+.es-job[data-state="gitti"] { opacity: 0.85; }
+.es-job p { margin: 0; }
+.es-job__head { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
+.es-job__ref { font-size: 1.1rem; font-weight: 600; letter-spacing: 0.03em; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.es-job__badge { font-size: 0.72rem; font-weight: 500; padding: 2px 8px; border: 1px solid var(--es-line); color: var(--es-altin); letter-spacing: 0.08em; text-transform: uppercase; }
+.es-job__badge--test { color: var(--es-muted); border-color: var(--es-hair); }
+.es-job__gift { padding: 6px 12px; background: var(--es-altin); color: var(--es-kuyu); font-weight: 700; letter-spacing: 0.14em; }
+.es-job__to { display: grid; gap: 3px; }
+.es-job__company { font-weight: 600; }
+.es-job__name { font-size: 1.15rem; }
+.es-job__to a { color: var(--es-altin); }
+.es-job__giftnote, .es-job__note { padding: 10px 12px; background: color-mix(in srgb, var(--es-kuyu) 55%, transparent); display: grid; gap: 4px; }
+.es-job__giftnote p:last-child { font-family: var(--es-serif); font-style: italic; font-size: 1.1rem; }
+.es-job__items { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.es-job__check { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 8px 12px; border: 1px solid var(--es-hair); cursor: pointer; font-size: 1.05rem; }
+.es-job__check[data-on="true"] { border-color: #4f9a4f; background: color-mix(in srgb, #4f9a4f 14%, transparent); }
+.es-job__check input { width: 24px; height: 24px; accent-color: #4f9a4f; flex: none; }
+.es-job__qty { font-weight: 700; min-width: 2.6em; }
+.es-job__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.es-job__actions .es-depo__btn--main { flex: 1 1 200px; }
+.es-job__ship { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--es-hair); }
+.es-job__shiprow { display: flex; flex-wrap: wrap; gap: 8px; }
+.es-job__shiprow select, .es-job__shiprow input {
+  min-height: 48px; padding: 8px 12px; background: var(--es-kuyu); border: 1px solid var(--es-line); color: var(--es-ink); font: inherit; font-size: 1rem;
+}
+.es-job__shiprow input { flex: 1 1 180px; min-width: 0; letter-spacing: 0.04em; }
+.es-job__shiprow button { flex: 1 1 140px; }
+.es-job__shipped { padding: 10px 12px; border-left: 3px solid #4f9a4f; background: color-mix(in srgb, #4f9a4f 10%, transparent); }
+.es-job__events { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; color: var(--es-muted); font-size: 0.8rem; }
+.es-depo-ekibi { margin-top: 40px; padding-top: 28px; border-top: 1px solid var(--es-hair); }
+.es-depo-ekibi__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.es-depo-ekibi__list li { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 10px 12px; border: 1px solid var(--es-hair); }
+.es-depo-ekibi__list li[data-active="false"] strong { color: var(--es-muted); text-decoration: line-through; }
+.es-depo-ekibi__btns { margin-left: auto; display: flex; gap: 8px; }
+.es-depo-ekibi__form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; }
+@media (max-width: 760px) { .es-depo-ekibi__form { grid-template-columns: 1fr; } .es-depo-ekibi__btns { margin-left: 0; } }
+.es-gecmis { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 0.86rem; color: var(--es-kum); }
+.es-depo__tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
+.es-depo__tabs button { flex: none; min-width: 0; }
+@media (max-width: 560px) {
+  .es-depo__tabs button { flex-direction: column; gap: 4px; padding: 8px 4px; font-size: 0.86rem; line-height: 1.2; }
+}

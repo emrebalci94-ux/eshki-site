@@ -433,6 +433,28 @@ function OrderDetail({
             <dd>{o.giftNote || "Not eklenmedi"}</dd>
           </>
         ) : null}
+        {o.packedAt ? (
+          <>
+            <dt>Paketleyen</dt>
+            <dd>
+              {o.packedBy} · {formatDate(o.packedAt)}
+            </dd>
+          </>
+        ) : null}
+        {o.events.length > 0 ? (
+          <>
+            <dt>Geçmiş</dt>
+            <dd>
+              <ol className="es-gecmis">
+                {o.events.map((e, i) => (
+                  <li key={i}>
+                    {formatDate(e.at)} · <strong>{e.actor}</strong> · {e.detail || e.action}
+                  </li>
+                ))}
+              </ol>
+            </dd>
+          </>
+        ) : null}
       </dl>
       {canShip ? (
         <div className="es-detay__actions">

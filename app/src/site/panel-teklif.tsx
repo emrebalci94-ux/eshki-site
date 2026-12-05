@@ -413,6 +413,24 @@ export function TeklifBolumu({
               </p>
             ) : null}
             {q.paidAt ? <p className="es-panel__pay" data-pay="odendi">Ödendi · {formatDate(q.paidAt)}</p> : null}
+            {q.status === "odendi" ? (
+              <p className="es-panel__muted">
+                Sevkiyat:{" "}
+                {q.shipStatus === "kargoda"
+                  ? `kargoda · ${q.trackingNo}${q.packedBy ? ` · paketleyen ${q.packedBy}` : ""}`
+                  : q.shipStatus === "hazirlaniyor"
+                    ? "depoda hazırlanıyor"
+                    : "depo listesinde, hazırlanmayı bekliyor"}
+                {q.trackingUrl ? (
+                  <>
+                    {" · "}
+                    <a href={q.trackingUrl} rel="noreferrer" target="_blank">
+                      takip
+                    </a>
+                  </>
+                ) : null}
+              </p>
+            ) : null}
             {q.status === "onaylandi" && q.paymentMethod === "kart" && q.payment !== "odendi" ? (
               <p className="es-panel__muted">Kart ödemesi {q.payment === "basarisiz" ? `başarısız (${q.failedReason})` : "bekleniyor"}.</p>
             ) : null}

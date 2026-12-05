@@ -8,6 +8,7 @@ import {
   type AdminRequest,
 } from "@/lib/api/orders.functions";
 import { PanelAyarlar } from "./panel-ayarlar";
+import { PanelDepoEkibi } from "./panel-depo-ekibi";
 import { followUpDue, KurumsalTalepler } from "./panel-kurumsal";
 import { PanelOzet } from "./panel-ozet";
 import { PanelSiparisler, type OrderFilter } from "./panel-siparisler";
@@ -260,7 +261,10 @@ export function AdminPanel() {
         ) : section === "urunler" ? (
           <PanelUrunler panelKey={key} />
         ) : (
-          <PanelAyarlar panelKey={key} />
+          <>
+            <PanelAyarlar panelKey={key} />
+            <PanelDepoEkibi panelKey={key} />
+          </>
         )}
       </div>
     </main>

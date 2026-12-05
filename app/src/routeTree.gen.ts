@@ -15,6 +15,7 @@ import { Route as OnBilgilendirmeRouteImport } from './routes/on-bilgilendirme'
 import { Route as MesafeliSatisSozlesmesiRouteImport } from './routes/mesafeli-satis-sozlesmesi'
 import { Route as KvkkRouteImport } from './routes/kvkk'
 import { Route as IadeVeCaymaRouteImport } from './routes/iade-ve-cayma'
+import { Route as DepoRouteImport } from './routes/depo'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as IndexRouteImport } from './routes/index'
 
@@ -48,6 +49,11 @@ const IadeVeCaymaRoute = IadeVeCaymaRouteImport.update({
   path: '/iade-ve-cayma',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DepoRoute = DepoRouteImport.update({
+  id: '/depo',
+  path: '/depo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppRoute = AppRouteImport.update({
   id: '/app',
   path: '/app',
@@ -62,6 +68,7 @@ const IndexRoute = IndexRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app': typeof AppRoute
+  '/depo': typeof DepoRoute
   '/iade-ve-cayma': typeof IadeVeCaymaRoute
   '/kvkk': typeof KvkkRoute
   '/mesafeli-satis-sozlesmesi': typeof MesafeliSatisSozlesmesiRoute
@@ -72,6 +79,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/app': typeof AppRoute
+  '/depo': typeof DepoRoute
   '/iade-ve-cayma': typeof IadeVeCaymaRoute
   '/kvkk': typeof KvkkRoute
   '/mesafeli-satis-sozlesmesi': typeof MesafeliSatisSozlesmesiRoute
@@ -83,6 +91,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/app': typeof AppRoute
+  '/depo': typeof DepoRoute
   '/iade-ve-cayma': typeof IadeVeCaymaRoute
   '/kvkk': typeof KvkkRoute
   '/mesafeli-satis-sozlesmesi': typeof MesafeliSatisSozlesmesiRoute
@@ -95,6 +104,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/app'
+    | '/depo'
     | '/iade-ve-cayma'
     | '/kvkk'
     | '/mesafeli-satis-sozlesmesi'
@@ -105,6 +115,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/app'
+    | '/depo'
     | '/iade-ve-cayma'
     | '/kvkk'
     | '/mesafeli-satis-sozlesmesi'
@@ -115,6 +126,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/app'
+    | '/depo'
     | '/iade-ve-cayma'
     | '/kvkk'
     | '/mesafeli-satis-sozlesmesi'
@@ -126,6 +138,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRoute
+  DepoRoute: typeof DepoRoute
   IadeVeCaymaRoute: typeof IadeVeCaymaRoute
   KvkkRoute: typeof KvkkRoute
   MesafeliSatisSozlesmesiRoute: typeof MesafeliSatisSozlesmesiRoute
@@ -178,6 +191,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IadeVeCaymaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/depo': {
+      id: '/depo'
+      path: '/depo'
+      fullPath: '/depo'
+      preLoaderRoute: typeof DepoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app': {
       id: '/app'
       path: '/app'
@@ -198,6 +218,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRoute,
+  DepoRoute: DepoRoute,
   IadeVeCaymaRoute: IadeVeCaymaRoute,
   KvkkRoute: KvkkRoute,
   MesafeliSatisSozlesmesiRoute: MesafeliSatisSozlesmesiRoute,
