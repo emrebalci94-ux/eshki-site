@@ -790,7 +790,7 @@ const STRUCTURED_DATA = JSON.stringify({
       legalName: CONTACT.company,
       email: CONTACT.email,
       telephone: "+90 344 606 06 46",
-      address: { "@type": "PostalAddress", streetAddress: CONTACT.address, addressLocality: "Kahramanmaraş", addressCountry: "TR" },
+      address: { "@type": "PostalAddress", streetAddress: CONTACT.streetAddress, addressLocality: CONTACT.district, addressRegion: "Kahramanmaraş", addressCountry: "TR" },
       sameAs: [CONTACT.instagram, CONTACT.facebook, CONTACT.x],
     },
     ...ALL_VARIANTS.map((v) => ({
