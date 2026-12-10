@@ -440,9 +440,12 @@ export function ScrollScrub({
         segment.layer.style.opacity = String(opacity);
         segment.layer.style.zIndex = index === currentIndex ? "2" : "1";
 
+        // Load nearby clips first; once the opening clip is ready, fetch the rest
+        // so chapter changes never wait on the network.
         if (
-          y > segment.start - 1.5 * viewportHeight &&
-          y < segment.end + 1.5 * viewportHeight
+          (y > segment.start - 1.5 * viewportHeight &&
+            y < segment.end + 1.5 * viewportHeight) ||
+          runtime[0]?.ready
         ) {
           void loadClip(segment);
         }
